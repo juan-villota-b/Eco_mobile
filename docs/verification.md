@@ -1,0 +1,295 @@
+# Eco Android — verificación instrumentada (QA)
+
+Fecha: 2026-12-09. Rama: `omos/android-qa`. Worktree:
+`.slim/worktrees/android-qa`. Estado validado: `main` integrado (core + UI +
+ML) con 95 tests JVM en verde.
+
+Esta verificación usa el APK integrado tal como está: no se modificó código de
+app, Gradle, manifest ni recursos. Todo el trabajo vive en
+`android/app/src/androidTest/**`, `tools/qa_smoke.sh` y este documento.
+
+## Entorno
+
+| Elemento | Valor |
+|---|---|
+| Emulador | AVD `eco`, `emulator-5554`, Android 15 / SDK 35, x86_64 |
+| Modelo | Android SDK built for x86_64 (AOSP, sin capa de fabricante) |
+| TTS | eSpeak NG (`com.reecedunn.espeak`), `tts_default_synth` configurado, 141 voces |
+| Modelo LLM | `/data/data/com.juanvillota.eco.debug/files/models/LFM2.5-350M-Q4_0.gguf` (219.309.792 bytes) |
+| Modelo Vosk | `files/vosk/vosk-model-small-es-0.42` (57,5 MB) |
+| JDK / SDK | JDK 17, Android SDK 35, build-tools 35, NDK 28.1 |
+| RAM del emulador | 2.5 GB (`MemTotal: 2532428 kB`) |
+
+No hay teléfono físico: **ningún número de este documento representa al Infinix
+del usuario** (ver Limitaciones).
+
+## Comandos exactos y exit status
+
+Build inicial (incluye la compilación nativa de `:llama`, ~6 min la primera vez):
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+cd android
+./gradlew :app:assembleDebug --console=plain
+# exit 0 — BUILD SUCCESSFUL in 4m 5s
+```
+
+Build del APK de instrumentación:
+
+```bash
+./gradlew :app:assembleDebugAndroidTest --console=plain
+# exit 0 — BUILD SUCCESSFUL
+```
+
+Suite completa (comando de validación):
+
+```bash
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+# exit 0 — Starting 15 tests on eco(AVD) - 15
+#          Finished 15 tests on eco(AVD) - 15
+#          BUILD SUCCESSFUL in 45s
+```
+
+Runner reproducible (build + install sin borrar datos + permisos + modelo +
+suite + evidencia):
+
+```bash
+./tools/qa_smoke.sh
+# exit 0 — 15 tests, 0 failures, 0 skipped, 0 FATAL/ANR
+```
+
+`-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` es necesario:
+por defecto AGP **desinstala** las APKs al terminar `connectedDebugAndroidTest`,
+lo que borra `files/models` (219 MB) y fuerza a recargar el GGUF en cada
+corrida. El script nunca ejecuta `adb uninstall` ni `pm clear`.
+
+## Resultado global
+
+| Métrica | Valor |
+|---|---|
+| Tests ejecutados | **15** |
+| Fallos | **0** |
+| Omitidos | **0** |
+| Errores | **0** |
+| FATAL EXCEPTION / ANR en logcat | **0** |
+| Exit `connectedDebugAndroidTest` | **0** |
+
+Tiempo de la suite en el reporte JUnit: 35,6 s (clases en paralelo de
+instrumentación no aplica; es suma de casos). Duración total del comando:
+44–45 s incluyendo instalación.
+
+### Tabla por clase
+
+| Clase | Tests | Resultado | Tiempos (s) |
+|---|---|---|---|
+| `ManifestAndNativeTest` | 2 | OK | 0,010 / 0,009 |
+| `VisionEngineTest` | 1 | OK | 1,814 |
+| `AppSmokeTest` | 2 | OK | 3,487 / 1,787 |
+| `CommandsTest` | 4 | OK | 3,138 / 4,501 / 2,997 / 2,979 |
+| `VisionUiTest` | 2 | OK | 2,503 / 1,892 |
+| `TtsTest` | 1 | OK | 0,102 |
+| `VoskTest` | 1 | OK | 0,637 |
+| `LlmTest` | 1 | OK | 3,470 |
+| `ReminderAlarmTest` | 1 | OK | 5,568 |
+
+Reporte XML/HTML copiado en
+`qa-artifacts/20261209-173632/androidTest-results/` y
+`androidTest-reports/`.
+
+## Evidencia por área
+
+### Permisos y librerías nativas
+
+`EcoQaManifest` (logcat de la corrida completa):
+
+```text
+Permisos declarados: [CAMERA, INTERNET, POST_NOTIFICATIONS,
+ RECEIVE_BOOT_COMPLETED, RECORD_AUDIO, SCHEDULE_EXACT_ALARM, VIBRATE,
+ com.juanvillota.eco.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION]
+nativeLibraryDir=/data/app/.../lib/x86_64 extractNativeLibs=true
+libai-chat.so -> 675424 bytes
+libllama.so -> 53431472 bytes
+libggml.so -> 1754344 bytes
+libggml-cpu.so -> 4986056 bytes
+```
+
+Confirma el empaquetado JNI legacy (`extractNativeLibs=true`), necesario porque
+llama.cpp carga su backend CPU desde `nativeLibraryDir`.
+
+### Visión ONNX (sin OCR)
+
+Corrida enfocada de `VisionEngineTest` (el pipeline real de dos etapas):
+
+| Asset | Estado | Detecciones | Confianza | Inferencia |
+|---|---|---|---|---|
+| `samples/20000.jpg` | `single` | 20000 | **0,98454** | **386,74 ms** |
+| `samples/10000.jpg` | `single` | 10000 | **0,97598** | **150,14 ms** |
+| `samples/dos-billetes.jpg` | `multiple` | 5000 + 100000 | **0,91130** / **0,90153** | **290,24 ms** |
+
+La corrida completa reprodujo el mismo resultado (0,98454 / 0,97598 /
+0,91130 + 0,90153) con 181,7 / 174,65 / 303,05 ms. El umbral combinado por
+defecto es 0,90 y ambos billetes de la muestra doble quedan por encima.
+
+La UI valida además los textos hablados: `sample_20000` → “veinte mil pesos”;
+`sample_two` → “Veo 2 billetes” + “cien mil pesos” + “cinco mil pesos”.
+
+### LLM local LFM2.5-350M-Q4_0
+
+Corrida enfocada de `LlmTest` (llama.cpp, x86_64 del emulador):
+
+```text
+LLM loadModel=true loadMs=1637
+LLM answer='Soy una herramienta de asistencia para personas con baja visión.'
+chatMs=592 tokensPerSecond=23.688663
+```
+
+En la suite completa (proceso más cargado) se midió `loadMs=2391`, `chatMs=1074`,
+`30.75 tok/s`; una segunda reproducción dio `loadMs=2340`, `chatMs=404`,
+`19.80 tok/s`. La variación es esperable en un emulador compartido.
+
+Memoria del proceso de test con el GGUF cargado (PSS, no RSS; el mmap del
+modelo es parcialmente compartido):
+
+```text
+Memoria (modelo cargado): totalPss=629693kB nativePss=265365kB
+dalvikPss=11386kB privateDirty=361088kB javaHeap=13MB javaMax=576MB
+Memoria (tras generar):   totalPss=630125kB nativePss=266429kB
+```
+
+El muestreo de `dumpsys meminfo` durante la suite registra picos de PSS de
+393–466 MB antes del caso LLM. La cifra incluye visión, Vosk, TTS y el runtime
+Compose, no solo el modelo.
+
+### TTS
+
+```text
+TTS synth=com.reecedunn.espeak status=READY language=es-CO message=
+```
+
+`AndroidTts.initialize()` se ejecutó en el hilo principal y el estado llegó a
+`READY` (no `UNAVAILABLE`/`INITIALIZING`) con voz española. El test se omite con
+`Assume` si `tts_default_synth` es `null`, para distinguir un fallo de app de un
+emulador sin motor de voz.
+
+### Vosk
+
+```text
+Vosk listo en 2111ms, modelo=.../files/vosk/vosk-model-small-es-0.42,
+tamaño=57.5MB
+```
+
+El modelo se extrae del asset `vosk/vosk-model-small-es-0.42.zip`, existe
+`conf/model.conf`, pesa >30 MB y `asrState.isAvailable` es verdadero. En la
+suite completa la carga en caliente fue de 405–846 ms.
+
+### Recordatorio y alarma exacta
+
+`ReminderAlarmTest` concede `SCHEDULE_EXACT_ALARM` vía appops (UiAutomation),
+programa un recordatorio a +2 s, y verifica el receptor real:
+
+```text
+EcoQaAlarm: Programado recordatorio id=1 para ...
+EcoQaAlarm: Resultado alarma id=1 pending=false notified=true
+```
+
+El recordatorio desaparece de `ReminderStore` y la notificación con el mismo id
+aparece en `NotificationManager.activeNotifications` (POST_NOTIFICATIONS
+concedido). Sin alarma exacta el test se omite, porque el fallback inexacto no
+permite medir 4 s de forma fiable.
+
+### Comandos de texto
+
+Los cuatro comandos deterministas se envían por la UI real
+(`command_input` + `send_button` con `performScrollTo`):
+
+| Entrada | Texto esperado en `answer_text` |
+|---|---|
+| `¿Qué día es hoy?` | “Hoy es …” |
+| `cuanto es 50 mil mas 20 mil` | “setenta mil pesos” |
+| `pague con 50 y vale 32` | “dieciocho mil pesos” |
+| `recuerdame en 10 minutos tomar agua` | “tomar agua” + recordatorio en `ReminderStore` |
+
+El recordatorio se cancela después por el mismo cuadro de texto y se comprueba
+que no queda pendiente.
+
+## Verificación del APK
+
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`,
+**180.643.963 bytes (172,3 MiB)**.
+
+```text
+apkanalyzer apk summary      -> com.juanvillota.eco.debug  1  0.1.0-debug   (exit 0)
+apkanalyzer manifest perm... -> CAMERA, RECORD_AUDIO, INTERNET, POST_NOTIFICATIONS,
+                                SCHEDULE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE
+apkanalyzer files list       -> lib/x86_64/{libai-chat,libllama,libggml,libggml-cpu}.so
+                                assets/samples/{20000,10000,dos-billetes}.jpg
+                                assets/vision/{detector,classifier}.onnx
+                                assets/vosk/vosk-model-small-es-0.42.zip
+jadx --version               -> 1.5.7
+jadx --single-class com.juanvillota.eco.MainActivity
+                             -> MainActivity.java generado (exit 3 por 2 errores no
+                                fatales de clases internas; el archivo es válido)
+bundletool version           -> 1.18.3
+```
+
+`bundletool` no aplica al flujo de QA actual: el proyecto produce APK debug, no
+AAB. Se dejó constancia de la versión; para release habría que generar el bundle
+y validarlo con `bundletool validate --bundle`.
+
+Comprobaciones `adb`:
+
+```bash
+adb shell pm path com.juanvillota.eco.debug
+adb shell run-as com.juanvillota.eco.debug ls -l files/models/
+adb shell run-as com.juanvillota.eco.debug ls -l files/vosk/vosk-model-small-es-0.42/conf/
+```
+
+## Artefactos
+
+En `qa-artifacts/20261209-173632/` (corrida canónica de la suite completa):
+
+```text
+gradle-connected.log       log de Gradle (Starting/Finished 15 tests)
+logcat.txt                 logcat completo; 0 FATAL EXCEPTION / ANR
+screenshot.png             captura del emulador al final de la suite
+meminfo.txt                dumpsys meminfo posterior (proceso ya cerrado)
+package.txt                dumpsys package del APK
+qa_smoke.log               log del runner
+androidTest-results/       XML JUnit
+androidTest-reports/       reporte HTML
+```
+
+`qa-artifacts/20261209-173803/` es una reproducción de la suite completa (15/15)
+con muestreo de memoria (`meminfo-samples.txt`, `meminfo-peak.txt`). Ambos
+directorios están ignorados por git (`qa-artifacts/`).
+
+## Limitaciones del emulador
+
+- **Rendimiento no representativo**: x86_64 AOSP sobre KVM, sin NPU ni
+  throttling de un teléfono real. Los tok/s del 350M y los ms de ONNX sirven
+  para detectar regresiones, no para prometer cifras en el Infinix.
+- **RAM**: 2.5 GB de emulador; el Infinix puede tener otra presión de memoria.
+  El PSS medido incluye todos los subsistemas del proceso.
+- **Cámara**: el emulador no tiene cámara útil; la visión se valida con las
+  muestras empaquetadas y el mismo pipeline, no con captura en vivo.
+- **TTS**: eSpeak NG, no el motor del fabricante. Calidad y latencia de voz no
+  representan al dispositivo final.
+- **Alarmas exactas**: el test habilita `SCHEDULE_EXACT_ALARM` con appops; en un
+  dispositivo real el usuario debe conceder el acceso especial.
+- **ASR**: se valida la carga del modelo Vosk y su disponibilidad, no la
+  precisión de reconocimiento con micrófono físico.
+- **Sin OCR**: por diseño no hay Tesseract ni ruta de lectura de texto; el
+  pipeline solo detecta y clasifica denominaciones.
+
+## Reproducción
+
+1. Emulador `eco` encendido (Android 35, x86_64) con eSpeak NG instalado y
+   `tts_default_synth=com.reecedunn.espeak`.
+2. Modelo 350M disponible en `models/` del repo, en `QA_MODEL_FILE`, o en
+   `/data/local/tmp/LFM2.5-350M-Q4_0.gguf` del dispositivo.
+3. Ejecutar `./tools/qa_smoke.sh`. El script compila, instala con `-r`, concede
+   permisos, restaura el GGUF si falta y corre toda la suite.
+4. Salida esperada: `[qa] tests=15 failures=0 skipped=0 fatal_lines=0` y
+   `[qa] QA smoke OK`, exit 0.
