@@ -1,0 +1,460 @@
+package com.juanvillota.eco.core
+
+/** One deterministic route decision produced without any LLM. */
+internal data class AgentRoute(
+    val action: String,
+    val arguments: Map<String, Any> = emptyMap(),
+    val content: String = "",
+)
+
+/**
+ * Spanish command router for the deterministic agent.
+ *
+ * The router only recognizes clear, self-contained orders. Anything ambiguous
+ * falls through to the conversational fallback, which asks the LLM when it is
+ * ready and otherwise returns a useful deterministic hint.
+ */
+internal object AgentRouter {
+    private const val AMOUNT_MIN = 100L
+
+    private val repeatPattern = Regex("""\b(repet|repite|repetir|otra vez|de nuevo)\b""")
+    private val countStartPattern = Regex(
+        """\b(empieza|empezar|inicia|iniciar|activa|activar|modo)\b[^.?!]*\b(contar|conteo)\b""" +
+            """|\bcontar\s+billetes\b|\bcuenta\s+billetes\b""",
+    )
+    private val countAddPattern = Regex(
+        """\b(cuenta|contar|suma|sumar|anota|anotar)\b[^.?!]*""" +
+            """\b(este\s+billete|esta\s+plata|el\s+billete|billete\s+actual|el\s+que\s+tengo)\b""",
+    )
+    private val countStopPattern = Regex(
+        """\b(termina|terminar|para|parar|deten|detener|salir|finaliza|finalizar)\b""" +
+            """[^.?!]*\b(contar|conteo)\b""",
+    )
+    private val cameraStartPattern = Regex(
+        """\b(abre|abrir|enciende|encender|prende|prender|inicia|iniciar)\b[^.?!]*\bcamara\b""",
+    )
+    private val cameraStopPattern = Regex(
+        """\b(apaga|apagar|deten|detener|cierra|cerrar|para|parar)\b[^.?!]*\bcamara\b""",
+    )
+    private val handsFreeStartPattern = Regex(
+        """\b(activa|activar|modo|enciende|encender)\b[^.?!]*\bmanos\s+libres\b""",
+    )
+    private val handsFreeStopPattern = Regex(
+        """\b(desactiva|desactivar|apaga|apagar|termina|terminar|deten|detener)\b""" +
+            """[^.?!]*\bmanos\s+libres\b""",
+    )
+    private val stopAudioPattern = Regex(
+        """\b(deten|detener|calla|callate|silencio|para de hablar|para el audio)\b""",
+    )
+    private val navigationPrefix = """\b(abre|abrir|muestra|mostrar|ve a|ir a|lleva a|vamos a)\b"""
+
+    private val viewChatsPattern = Regex("""$navigationPrefix[^.?!]*\b(chats|historial|conversaciones)\b""")
+    private val viewMetricsPattern = Regex(
+        """$navigationPrefix[^.?!]*\b(metricas|estadisticas|evaluacion|rendimiento)\b""",
+    )
+    private val viewSettingsPattern = Regex(
+        """$navigationPrefix[^.?!]*\b(ajustes|configuracion|opciones|preferencias)\b""",
+    )
+    private val viewHelpPattern = Regex("""$navigationPrefix[^.?!]*\b(ayuda|instrucciones)\b""")
+    private val viewAdvancedPattern = Regex(
+        """$navigationPrefix[^.?!]*\b(avanzada|avanzado|pantalla avanzada)\b""",
+    )
+    private val viewNowPattern = Regex(
+        """\b(vuelve|volver|regresa|regresar|ir|ve)\b[^.?!]*\b(inicio|principal|ahora|casa)\b""" +
+            """|^\s*(inicio|principal)\s*$""",
+    )
+    private val systemStatusPattern = Regex(
+        """\b(estado|diagnostico)\b[^.?!]*\b(sistema|modelos|equipo|servicios|todo)\b""" +
+            """|\b(que|cuales)\s+modelos\b[^.?!]*\b(listos|disponibles|cargados|funcionan|tienes)\b""",
+    )
+
+    private val expenseTotalEarlyPattern = Regex("""\b(cuanto llevo gastado)\b""")
+    private val countTotalPattern = Regex(
+        """\b(cuanto llevo|cuantos? (billetes )?(llevo|tengo)|cuanto es el total""" +
+            """|total (del|de el) conteo|dame el total|que total)\b""",
+    )
+
+    private val reschedulePattern = Regex(
+        """\b(cambia|cambiar|mueve|mover|reprograma|reprogramar|corrige|corregir)\b""",
+    )
+    private val reminderWordsPattern = Regex("""\b(recordatorio|recordatorios|alarma|alarmas|temporizador)\b""")
+    private val cancelPattern = Regex("""\b(cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar)\b""")
+    private val clearRemindersPattern = Regex(
+        """\b(cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar)\s+""" +
+            """(los|las|todos|todas)\s+(recordatorios|alarmas)\b""",
+    )
+    private val lastPattern = Regex("""\b(ultimo|ultima)\b""")
+    private val undoPattern = Regex(
+        """\b(deshaz|deshacer|quita|quitar|borra|borrar|elimina|eliminar)\b[^.?!]*\b(ultimo|ultima)\b""",
+    )
+    private val resetCountPattern = Regex(
+        """\b(reinicia|reiniciar|borra|borrar|limpia|limpiar|resetea|resetear)\b""" +
+            """[^.?!]*\b(conteo|cuenta)\b""",
+    )
+
+    private val expenseTotalPattern = Regex(
+        """\b(cuanto (he |habiamos )?gastado|cuanto llevo gastado|cuanto gaste""" +
+            """|total de gastos|gastos de hoy)\b""",
+    )
+    private val expenseListPattern = Regex(
+        """\b(que gastos|mis gastos|en que he gastado|lista de gastos)\b""",
+    )
+    private val expenseAddPattern = Regex("""\b(gaste|gasto|anota|anotar|registra|registrar)\b""")
+
+    private val reminderTriggerPattern = Regex(
+        """\b(recuerdame|recordatorio|recordatorios|alarma|alarmas|temporizador""" +
+            """|programa(r)?|agenda(r)?|configura(r)?)\b""",
+    )
+    private val reminderListPattern = Regex(
+        """\b(que recordatorios|mis recordatorios|recordatorios (tengo|pendientes)""" +
+            """|que alarma|mis alarmas|alarmas (tengo|pendientes)""" +
+            """|que tengo pendiente|que tengo para|lista de recordatorios""" +
+            """|lista de alarmas|mi agenda|mi dia""" +
+            """|a que hora (es|tengo) (el|la|mi|los|las)?\s*""" +
+            """(recordatorio|alarma|temporizador)|cuando (es|tengo))\b""",
+    )
+
+    private val helpPattern = Regex(
+        """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves)\b""",
+    )
+    private val timePattern = Regex(
+        """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha)\b""",
+    )
+    private val timeUntilPattern = Regex("""\b(cuanto falta|cuanto tiempo falta|falta mucho)\b""")
+    private val percentPattern = Regex(
+        """(\d{1,3}|[a-zñ]+)\s*(?:por\s*ciento|%)\s*(?:de\s+)?(.+)""",
+    )
+    private val fractionPattern = Regex("""\b(la mitad|el doble|el triple)\s+de\s+(.+)""")
+    private val arithmeticPattern = Regex(
+        """(.+?)\s+(por|entre|dividido\s+entre|multiplicado\s+por|menos)\s+(.+)""",
+    )
+    private val changePattern = Regex(
+        """\b(pagu|pago|pagar|pare|paro)[^.?!]*\b(con|vale|bale|iba|va|cuesta|precio)\b""" +
+            """|\b(cuanto me devuelven|vuelto|cambio)\b""",
+    )
+    private val paidWordPattern = Regex("""\b(pagu|pago|pagar|pare|paro)""")
+    private val priceWordPattern = Regex("""\b(vale|bale|iba|cuesta|precio)\b""")
+    private val sumPattern = Regex("""\b(cuanto es|cuanto suman|suma|sumar|total de)\b""")
+    private val moneyPattern = Regex(
+        """\b(billete|billetes|plata|dinero|denominacion|pesos|cuanto vale|cuanta plata)\b""",
+    )
+    private val imperativePattern = Regex(
+        """^\s*(pon|ponme|configura|programa|agenda|cambia|mueve|cancela|borra""" +
+            """|anota|registra|gaste)\b""",
+    )
+
+    private val reminderTextFiller = Regex(
+        """\b(recuerdame|configura(r)?|programa(r)?|agenda(r)?|crea(r)?|agrega(r)?""" +
+            """|anota(r)?|pon(er)?|tengo|que|para|un|una|este|esta|estos|estas""" +
+            """|recordatorio|recordatorios|alarma|alarmas|temporizador)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val reminderTextTime = Regex(
+        """\b(pasado\s+mañana|mañana|hoy|de\s+la\s+mañana|de\s+la\s+tarde|de\s+la\s+noche""" +
+            """|del\s+mediodía|de\s+la\s+medianoche|a\s+las?|en)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val rescheduleQueryNoise = Regex(
+        """\b(cambia(r)?|mueve(r)?|reprograma(r)?|corrige|corregir|el|la|los|las|mi|mis""" +
+            """|recordatorio|recordatorios|alarma|alarmas|temporizador|a|para|hasta""" +
+            """|mañana|hoy|pasado)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val cancelQueryNoise = Regex(
+        """\b(cancela(r)?|borra(r)?|elimina(r)?|quita(r)?|el|la|los|las|mi|mis""" +
+            """|recordatorio|recordatorios|alarma|alarmas|temporizador)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val leadingArticle = Regex("""^\s*(de|del|la|el|los|las)\s+""", RegexOption.IGNORE_CASE)
+
+    private val countContinuePattern = Regex(
+        """\b(sigue|seguir|continua|continuar|no\s+termines|no\s+terminar""" +
+            """|todavia\s+no|espera|esperae|un\s+momento|otro\s+billete""" +
+            """|siguiente\s+billete|cuenta\s+este|cuenta\s+el)\b""",
+    )
+    private val countStopIntentPattern = Regex(
+        """\b(termin\w*|finaliz\w*|acab\w*|suficiente|basta""" +
+            """|deja\s+de\s+contar|deje\s+de\s+contar|hasta\s+aqui""" +
+            """|cierra\s+el\s+conteo|cerrar\s+el\s+conteo|fin\s+del\s+conteo)\b""" +
+            """|^\s*(ya\s+esta|listo|fin|silencio|ya)\s*[.!]*\s*$""",
+    )
+    private val countQuestionPattern = Regex(
+        """^\s*(cuando|cuanto|que|como|donde|por\s+que|quien)\b|\?\s*$""",
+    )
+
+    fun route(text: String, now: Long): AgentRoute? {
+        val folded = TextSupport.foldLower(text)
+        if (repeatPattern.containsMatchIn(folded)) return AgentRoute("repeat_last")
+        if (countStartPattern.containsMatchIn(folded)) return AgentRoute("count_start")
+        if (countAddPattern.containsMatchIn(folded)) return AgentRoute("count_add")
+        if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
+        if (cameraStartPattern.containsMatchIn(folded)) return AgentRoute("camera_start")
+        if (cameraStopPattern.containsMatchIn(folded)) return AgentRoute("camera_stop")
+        if (handsFreeStartPattern.containsMatchIn(folded)) return AgentRoute("hands_free_start")
+        if (handsFreeStopPattern.containsMatchIn(folded)) return AgentRoute("hands_free_stop")
+        if (stopAudioPattern.containsMatchIn(folded)) return AgentRoute("stop_audio")
+
+        if (viewChatsPattern.containsMatchIn(folded)) return AgentRoute("view_chats")
+        if (viewMetricsPattern.containsMatchIn(folded)) return AgentRoute("view_metrics")
+        if (viewSettingsPattern.containsMatchIn(folded)) return AgentRoute("view_settings")
+        if (viewHelpPattern.containsMatchIn(folded)) return AgentRoute("view_help")
+        if (viewAdvancedPattern.containsMatchIn(folded)) return AgentRoute("view_advanced")
+        if (viewNowPattern.containsMatchIn(folded)) return AgentRoute("view_now")
+        if (systemStatusPattern.containsMatchIn(folded)) return AgentRoute("system_status")
+
+        if (expenseTotalEarlyPattern.containsMatchIn(folded)) return AgentRoute("expense_total")
+        if (countTotalPattern.containsMatchIn(folded)) return AgentRoute("count_total")
+
+        if (reschedulePattern.containsMatchIn(folded) &&
+            reminderWordsPattern.containsMatchIn(folded)
+        ) {
+            val whenValue = SpanishTime.parseWhen(text, now)
+            if (whenValue != null) {
+                val base = text.substring(0, whenValue.start) + " " + text.substring(whenValue.end)
+                var query = rescheduleQueryNoise.replace(base, " ")
+                query = leadingArticle.replace(query.trim(), "")
+                return AgentRoute(
+                    "reminder_reschedule",
+                    mapOf(
+                        "due_at" to whenValue.dueAt,
+                        "query" to TextSupport.trimPunctuation(query),
+                        "kind" to reminderKind(text),
+                    ),
+                )
+            }
+            return AgentRoute(
+                "none",
+                content = "Dime la nueva hora. Por ejemplo: cambia el recordatorio de tomar agua a las cinco de la tarde.",
+            )
+        }
+
+        if (cancelPattern.containsMatchIn(folded) && reminderWordsPattern.containsMatchIn(folded)) {
+            if (clearRemindersPattern.containsMatchIn(folded)) return AgentRoute("reminder_clear")
+            if (lastPattern.containsMatchIn(folded)) return AgentRoute("reminder_cancel_last")
+            var query = cancelQueryNoise.replace(text, " ")
+            query = leadingArticle.replace(query.trim(), "")
+            query = TextSupport.trimPunctuation(query)
+            if (query.isEmpty()) {
+                return AgentRoute("reminder_cancel_last", mapOf("kind" to reminderKind(text)))
+            }
+            return AgentRoute("reminder_cancel", mapOf("query" to query))
+        }
+
+        if (undoPattern.containsMatchIn(folded)) return AgentRoute("ledger_undo")
+        if (resetCountPattern.containsMatchIn(folded)) return AgentRoute("ledger_reset")
+
+        if (expenseTotalPattern.containsMatchIn(folded)) return AgentRoute("expense_total")
+        if (expenseListPattern.containsMatchIn(folded)) return AgentRoute("expense_list")
+        if (expenseAddPattern.containsMatchIn(folded)) {
+            val amounts = SpanishNumbers.amounts(text, AMOUNT_MIN)
+            if (amounts.isNotEmpty()) {
+                return AgentRoute(
+                    "expense_add",
+                    mapOf("amount" to amounts.first(), "concept" to expenseConcept(text)),
+                )
+            }
+            if (Regex("""\b(gasto|gaste)\b""").containsMatchIn(folded)) {
+                return AgentRoute(
+                    "none",
+                    content = "Dime cuánto gastaste y en qué. Por ejemplo: gasté veinte mil en taxi.",
+                )
+            }
+        }
+
+        val reminderLike = reminderTriggerPattern.containsMatchIn(folded) ||
+            Regex("""\btengo\b[^.?!]*\ba\s+las?\b""").containsMatchIn(folded) ||
+            Regex(
+                """\b(que tengo pendiente|que tengo para|mi agenda|mi dia""" +
+                    """|cuando (es|tengo))\b""",
+            ).containsMatchIn(folded)
+        if (reminderLike) {
+            if (reminderListPattern.containsMatchIn(folded)) return AgentRoute("reminder_list")
+            if (Regex(
+                    """\b(cancela|cancelar|borra|borrar|elimina|eliminar)\s+""" +
+                        """(los|las|todos|todas)?\s*(recordatorios|alarmas)\b""",
+                ).containsMatchIn(folded)
+            ) {
+                return AgentRoute("reminder_clear")
+            }
+            val kind = reminderKind(text)
+            val whenValue = SpanishTime.parseWhen(text, now)
+            if (whenValue != null) {
+                return AgentRoute(
+                    "reminder_set",
+                    mapOf(
+                        "due_at" to whenValue.dueAt,
+                        "text" to reminderText(
+                            text,
+                            whenValue,
+                            kind.replaceFirstChar { it.uppercase() },
+                        ),
+                        "kind" to kind,
+                    ),
+                )
+            }
+            return AgentRoute(
+                "none",
+                content = "Dime cuándo te lo recuerdo. Por ejemplo: recuérdame mañana a las cuatro y media de la mañana tomar agua.",
+            )
+        }
+
+        if (helpPattern.containsMatchIn(folded)) return AgentRoute("help")
+        if (timePattern.containsMatchIn(folded)) {
+            val scope = if (Regex("""\b(dia|fecha)\b""").containsMatchIn(folded)) "date" else "time"
+            return AgentRoute("time", mapOf("scope" to scope))
+        }
+        if (timeUntilPattern.containsMatchIn(folded)) {
+            val whenValue = SpanishTime.parseWhen(text, now)
+            return if (whenValue == null) {
+                AgentRoute("time_until")
+            } else {
+                AgentRoute("time_until", mapOf("due_at" to whenValue.dueAt))
+            }
+        }
+
+        val percent = percentPattern.find(folded)
+        if (percent != null) {
+            val rate = SpanishNumbers.firstNumber(percent.groupValues[1])
+            val base = SpanishNumbers.firstNumber(percent.groupValues[2])
+            if (rate != null && base != null) {
+                return AgentRoute("calc_percent", mapOf("rate" to rate, "base" to base))
+            }
+        }
+
+        val fraction = fractionPattern.find(folded)
+        if (fraction != null) {
+            val base = SpanishNumbers.firstNumber(fraction.groupValues[2])
+            if (base != null) {
+                val factor = when {
+                    fraction.groupValues[1].contains("mitad") -> 0.5
+                    fraction.groupValues[1].contains("doble") -> 2.0
+                    else -> 3.0
+                }
+                return AgentRoute(
+                    "calc_math",
+                    mapOf("left" to base, "right" to factor, "operator" to "mul"),
+                )
+            }
+        }
+
+        val arithmetic = arithmeticPattern.find(folded)
+        if (arithmetic != null && "por ciento" !in folded) {
+            val left = SpanishNumbers.firstNumber(arithmetic.groupValues[1])
+            val right = SpanishNumbers.firstNumber(arithmetic.groupValues[3])
+            if (left != null && right != null) {
+                val operator = when (arithmetic.groupValues[2].replace(Regex("""\s+"""), " ")) {
+                    "por", "multiplicado por" -> "mul"
+                    "entre", "dividido entre" -> "div"
+                    else -> "sub"
+                }
+                if (operator != "div" || right != 0L) {
+                    return AgentRoute(
+                        "calc_math",
+                        mapOf("left" to left, "right" to right, "operator" to operator),
+                    )
+                }
+            }
+        }
+
+        val spans = SpanishNumbers.amountSpans(text)
+        val changeLike = changePattern.containsMatchIn(folded) ||
+            (spans.size >= 2 && (paidWordPattern.containsMatchIn(folded) ||
+                priceWordPattern.containsMatchIn(folded)))
+        if (changeLike) {
+            val (paid, price) = changeAmounts(text)
+            val arguments = LinkedHashMap<String, Any>()
+            if (paid != null) arguments["paid"] = paid
+            if (price != null) arguments["price"] = price
+            return AgentRoute("calc_change", arguments)
+        }
+
+        if (sumPattern.containsMatchIn(folded) ||
+            ("mas" in folded && SpanishNumbers.amounts(text).size >= 2)
+        ) {
+            return AgentRoute("calc_sum", mapOf("amounts" to SpanishNumbers.amounts(text)))
+        }
+
+        if (moneyPattern.containsMatchIn(folded)) {
+            return AgentRoute(
+                "inspect_money",
+                mapOf("expected" to SpanishNumbers.expectedAmountPhrase(text)),
+            )
+        }
+        return null
+    }
+
+    fun isCountQuestion(text: String): Boolean =
+        countQuestionPattern.containsMatchIn(TextSupport.foldLower(text))
+
+    fun classifyCountIntent(text: String): String? {
+        val folded = TextSupport.foldLower(text)
+        if (folded.isEmpty() || countQuestionPattern.containsMatchIn(folded)) return null
+        if (countContinuePattern.containsMatchIn(folded)) return "continue"
+        if (countStopIntentPattern.containsMatchIn(folded)) return "stop"
+        return null
+    }
+
+    fun isImperativeWithoutRoute(text: String): Boolean =
+        imperativePattern.containsMatchIn(TextSupport.foldLower(text))
+
+    private fun reminderKind(text: String): String {
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "alarma" in folded -> ReminderStore.KIND_ALARM
+            "temporizador" in folded -> ReminderStore.KIND_TIMER
+            else -> ReminderStore.KIND_REMINDER
+        }
+    }
+
+    private fun reminderText(
+        text: String,
+        whenValue: SpanishTime.When,
+        default: String,
+    ): String {
+        var cleaned = text
+        if (whenValue.end > whenValue.start && whenValue.end <= cleaned.length) {
+            cleaned = cleaned.substring(0, whenValue.start) + " " + cleaned.substring(whenValue.end)
+        }
+        cleaned = reminderTextFiller.replace(cleaned, " ")
+        cleaned = reminderTextTime.replace(cleaned, " ")
+        return TextSupport.trimPunctuation(TextSupport.collapse(cleaned)).ifEmpty { default }
+    }
+
+    private fun expenseConcept(text: String): String {
+        val match = Regex("""\ben\s+([^.;]+)$""", RegexOption.IGNORE_CASE).find(text)
+            ?: Regex("""\bpara\s+([^.;]+)$""", RegexOption.IGNORE_CASE).find(text)
+        return match?.groupValues?.get(1)?.let { TextSupport.trimPunctuation(it) } ?: "gasto"
+    }
+
+    private fun changeAmounts(text: String): Pair<Long?, Long?> {
+        var spans = SpanishNumbers.amountSpans(text)
+        if (spans.size >= 2 && spans[0].value < 1_000L && spans[1].value < 1_000L) {
+            // In everyday Colombian speech "pagué con 50" means 50.000.
+            spans = spans.map { it.copy(value = it.value * 1_000L) }
+        }
+        if (spans.size >= 2) {
+            if (spans[0].value < 1_000L && spans[1].value >= 1_000L) {
+                spans = listOf(spans[0].copy(value = spans[0].value * 1_000L)) + spans.drop(1)
+            } else if (spans[1].value < 1_000L && spans[0].value >= 1_000L) {
+                spans = spans.dropLast(1) + spans.last().copy(value = spans.last().value * 1_000L)
+            }
+        }
+        val amounts = spans.filter { it.value >= 1_000L }
+        if (amounts.size < 2) return (amounts.firstOrNull()?.value) to null
+
+        val folded = TextSupport.foldLower(text)
+        val paidAt = paidWordPattern.find(folded)
+        val priceAt = priceWordPattern.find(folded)
+        val paid = amounts.firstOrNull { paidAt != null && it.start > paidAt.range.first }?.value
+        val price = amounts.firstOrNull { priceAt != null && it.start > priceAt.range.first }?.value
+        if (paid != null && price != null && paid != price) return paid to price
+        if (paid != null && price == null && paidAt != null) {
+            val after = amounts.filter { it.start > paidAt.range.first }
+            if (after.size >= 2) return after[0].value to after[1].value
+        }
+        if (priceAt != null && paidAt == null && amounts.size >= 2) {
+            return amounts[1].value to amounts[0].value
+        }
+        return amounts[0].value to amounts[1].value
+    }
+}
