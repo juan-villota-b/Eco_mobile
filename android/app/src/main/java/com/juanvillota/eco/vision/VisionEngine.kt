@@ -232,6 +232,7 @@ class VisionEngine(private val context: Context) : VisionPort {
      * `samples/20000.jpg`). Returns null when the asset cannot be decoded.
      */
     suspend fun analyzeAsset(assetName: String): VisionResult? {
+        if (!ready && !ensureReady()) return notReadyResult()
         val bitmap = try {
             context.assets.open(assetName).use { stream -> BitmapFactory.decodeStream(stream) }
         } catch (error: Exception) {

@@ -691,7 +691,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     override fun onExportDiagnostics() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val json = buildString {
                 appendLine("{")
                 appendLine("  \"app\": \"Eco\",")
@@ -714,10 +714,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 _state.update { it.copy(snackbar = "No se pudo exportar el diagnóstico.") }
                 return@launch
             }
-            runCatching {
-                appContext.startActivity(diagnostics.shareIntent(file))
-            }.onFailure {
-                _state.update { it.copy(snackbar = "Diagnóstico guardado en ${file.absolutePath}") }
+            withContext(Dispatchers.Main) {
+                runCatching {
+                    appContext.startActivity(diagnostics.shareIntent(file))
+                }.onFailure {
+                    _state.update { it.copy(snackbar = "Diagnóstico guardado en ${file.absolutePath}") }
+                }
             }
         }
     }
