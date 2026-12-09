@@ -630,7 +630,7 @@ private fun CameraSection(
         }
     } else {
         CameraPreview(
-            fps = state.settings.cameraFps,
+            fps = if (state.settings.lowPower) 2 else state.settings.cameraFps,
             onFrame = actions::onCameraFrame,
             onError = actions::onCameraError,
         )
