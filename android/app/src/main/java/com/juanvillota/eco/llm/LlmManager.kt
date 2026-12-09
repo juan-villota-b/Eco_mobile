@@ -643,6 +643,11 @@ class LlmManager(private val context: Context) : LlmPort {
         for (token in listOf("<|im_end|>", "<|im_start|>", "<|endoftext|>", "<|startoftext|>", "<|pad|>")) {
             text = text.replace(token, " ")
         }
+        // The 350M model occasionally emits Markdown despite the prompt; the
+        // product speaks plain Spanish, so strip the common markers.
+        text = text.replace(Regex("\\*\\*|__|`"), "")
+        text = text.replace(Regex("(?m)^\\s*[-*•]\\s+"), "")
+        text = text.replace(Regex("(?m)^\\s*#+\\s*"), "")
         text = text.replace(Regex("\\s+"), " ").trim()
         for (prefix in listOf("assistant:", "Assistant:", "Eco:", "eco:")) {
             if (text.startsWith(prefix)) {
