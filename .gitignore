@@ -39,3 +39,6 @@ android/app/src/main/assets/llm/*.gguf
 android/**/.cxx/
 android/**/.kotlin/
 android/**/build/
+
+# QA evidence generated locally
+qa-artifacts/
