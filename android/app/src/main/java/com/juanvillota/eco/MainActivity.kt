@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.juanvillota.eco.platform.NotificationHelper
 import com.juanvillota.eco.ui.EcoApp
-import com.juanvillota.eco.ui.EcoTheme
 import com.juanvillota.eco.ui.EcoViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -31,9 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
-            EcoTheme {
-                EcoApp(state = state, actions = model)
-            }
+            EcoApp(state = state, actions = model)
             BackHandler(enabled = state.advanced) {
                 model.onCloseAdvanced()
             }

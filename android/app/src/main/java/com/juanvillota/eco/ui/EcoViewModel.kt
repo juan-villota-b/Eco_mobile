@@ -426,13 +426,24 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onSample(sample: String) {
         viewModelScope.launch {
             _state.update { it.copy(status = EcoStatus.THINKING, statusDetail = "Analizando muestra") }
+            val ready = runCatching { container.vision.ensureReady() }.getOrDefault(false)
+            if (!ready) {
+                _state.update {
+                    it.copy(
+                        status = EcoStatus.READY,
+                        statusDetail = "Visión no disponible",
+                        snackbar = "Los modelos de visión todavía no están listos.",
+                    )
+                }
+                return@launch
+            }
             val result = runCatching { container.vision.analyzeAsset(sample) }.getOrNull()
             if (result == null) {
                 _state.update {
                     it.copy(
                         status = EcoStatus.READY,
                         statusDetail = "Visión no disponible",
-                        snackbar = "Los modelos de visión todavía no están listos.",
+                        snackbar = "No pude analizar la muestra.",
                     )
                 }
                 return@launch
@@ -475,7 +486,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     override fun onCountStop() {
         val update = container.ledger.stop()
-        _state.update { it.copy(count = update.toUi()) }
+        _state.update { it.copy(count = update.toUi(), cameraActive = false) }
         val answer = "Conteo terminado: ${update.count} billetes, total ${update.total} pesos."
         _state.update { it.copy(answer = answer) }
         speak(answer)
@@ -754,13 +765,14 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     busy = true,
                 )
             }
+            val remindersBefore = container.reminders.pending().map { it.id }
             val result = runCatching { container.agent.handle(text, source) }
                 .getOrElse { error ->
                     AgentResult.error(
                         "No pude procesar la orden: ${error.message ?: "error interno"}",
                     )
                 }
-            applyAgentResult(result)
+            applyAgentResult(result, remindersBefore)
             _state.update {
                 it.copy(
                     status = when {
@@ -783,7 +795,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         }
     }
 
-    private fun applyAgentResult(result: AgentResult) {
+    private fun applyAgentResult(result: AgentResult, remindersBefore: List<Int>) {
         _state.update {
             it.copy(
                 answer = result.display.ifBlank { result.spoken },
@@ -805,26 +817,23 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             Destination.NOW -> _state.update { it.copy(advanced = false) }
             Destination.HELP, null -> Unit
         }
-        when (result.action) {
-            "reminder_set", "reminder_reschedule" -> {
-                refreshReminders()
-                val id = result.meta["reminder_id"]?.toIntOrNull()
-                val reminder = container.reminders.pending()
-                    .firstOrNull { id == null || it.id == id }
-                    ?: container.reminders.pending().lastOrNull()
-                if (reminder != null) {
-                    scheduler.schedule(reminder)
-                    if (!hasNotifications()) {
-                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                    }
-                }
+        if (result.action.startsWith("reminder_")) {
+            // Cancel every alarm that existed before this turn, then re-arm the
+            // reminders that survived. This also removes alarms for cancel/clear.
+            remindersBefore.forEach { scheduler.cancel(it) }
+            refreshReminders()
+            scheduler.rescheduleAll()
+            if (result.action == "reminder_set" && !hasNotifications()) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             }
-            "reminder_cancel", "reminder_clear" -> refreshReminders()
+        }
+        when (result.action) {
             "count_start" -> {
                 refreshCount()
                 if (hasCamera()) {
                     _state.update { it.copy(cameraActive = true) }
                 } else {
+                    pendingCamera = true
                     requestPermissions(arrayOf(Manifest.permission.CAMERA))
                 }
             }
@@ -832,10 +841,14 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 refreshCount()
                 _state.update { it.copy(cameraActive = false) }
             }
-            "count_add", "count_total", "count_reset", "ledger_undo" -> refreshCount()
+            "count_add", "count_total", "count_reset", "ledger_reset", "ledger_undo" -> refreshCount()
             "camera_start" -> {
-                if (hasCamera()) _state.update { it.copy(cameraActive = true) }
-                else requestPermissions(arrayOf(Manifest.permission.CAMERA))
+                if (hasCamera()) {
+                    _state.update { it.copy(cameraActive = true) }
+                } else {
+                    pendingCamera = true
+                    requestPermissions(arrayOf(Manifest.permission.CAMERA))
+                }
             }
             "camera_stop" -> _state.update { it.copy(cameraActive = false) }
             "hands_free_start" -> {
@@ -998,7 +1011,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     private fun refreshChats() {
-        val items = container.chats.list(10).map {
+        val items = container.chats.list(limit = 10).map {
             ChatUi(
                 id = it.id,
                 title = it.title,
@@ -1054,7 +1067,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         val totalMb = memory.totalMem / (1024 * 1024)
         val usedMb = (memory.totalMem - memory.availMem) / (1024 * 1024)
         val battery = batteryState()
-        val snapshot = runCatching { container.metrics.section("all") }.getOrNull()
+        val totals = runCatching { container.metrics.totals() }.getOrDefault(emptyMap())
+        val recent = runCatching {
+            (container.metrics.snapshot(limit = 10)["recent"] as? List<*>)
+                ?.mapNotNull { it?.toString() }
+                .orEmpty()
+        }.getOrDefault(emptyList())
         _state.update {
             it.copy(
                 metrics = MetricsUi(
@@ -1067,8 +1085,8 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     ramTotalMb = totalMb,
                     batteryPercent = battery.first,
                     batteryTempC = battery.second,
-                    eventCount = snapshot?.eventCount ?: 0,
-                    recentEvents = snapshot?.recent ?: emptyList(),
+                    eventCount = totals.values.sum(),
+                    recentEvents = recent,
                 ),
                 permissions = permissions(),
             )
