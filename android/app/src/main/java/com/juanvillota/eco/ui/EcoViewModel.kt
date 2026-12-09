@@ -437,7 +437,9 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 }
                 return@launch
             }
-            val result = runCatching { container.vision.analyzeAsset(sample) }.getOrNull()
+            val result = withContext(Dispatchers.Default) {
+                runCatching { container.vision.analyzeAsset(sample) }.getOrNull()
+            }
             if (result == null) {
                 _state.update {
                     it.copy(
