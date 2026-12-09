@@ -293,3 +293,28 @@ directorios están ignorados por git (`qa-artifacts/`).
    permisos, restaura el GGUF si falta y corre toda la suite.
 4. Salida esperada: `[qa] tests=15 failures=0 skipped=0 fatal_lines=0` y
    `[qa] QA smoke OK`, exit 0.
+
+## Corrida final integrada en `main` (2026-12-09)
+
+Después de integrar `core`, UI, ML y QA en `main`, se desinstaló el paquete
+debug para simular una instalación limpia y se ejecutó el runner desde el
+estado integrado:
+
+```bash
+adb uninstall com.juanvillota.eco.debug
+bash tools/qa_smoke.sh
+# exit 0 — 15 tests, 0 failures, 0 skipped, 0 FATAL/ANR
+# artefactos: qa-artifacts/20261209-174144/
+```
+
+La suite volvió a pasar completa (15/15) y el script restauró el GGUF de 350M
+en el sandbox de la app. También se verificó el APK release firmado para
+sideload: instala, abre y clasifica la muestra de 20.000 sin crash.
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.920.243 B | `b33370ddc4f0c79c4bc881a57ff5b1230143747185b82d70b5eecb5cf5a3264c` |
+| `eco-release-signed.apk` (release, firma debug local) | 163.129.675 B | `5caddd8387d32dc1b09b93bfd707e6781421d1b2936d260b3907e8dfbb244a95` |
+
+El release se firma con `~/.android/debug.keystore` solo para sideload local;
+para distribución hay que configurar una clave de release propia.

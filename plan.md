@@ -1,10 +1,13 @@
 # Plan — Eco Android
 
 **Proyecto:** `/home/juan-david/Documentos/Semestre_VIII/Vision_mobile`  
-**Estado:** herramientas instaladas, esqueleto Android movido, commit base `e8d2bf1` y cuatro worktrees creados.  
-**Alcance de esta etapa:** planificación, tooling y preparación. La app todavía no
-está implementada; el esqueleto actual no compila porque faltan las clases de
-core/UI/ML que se repartirán entre los subagentes.
+**Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
+UI y ML integrados en `main`; 95 tests JVM y 15 tests instrumentados en verde;
+APK debug y release firmado para sideload verificados. Evidencia completa en
+[`docs/verification.md`](docs/verification.md).  
+**Pendiente:** validación en el Infinix real (rendimiento, cámara, micrófono,
+batería/temperatura) y prueba opcional de LFM2.5-1.2B; el emulador no
+representa al teléfono.
 
 ---
 
