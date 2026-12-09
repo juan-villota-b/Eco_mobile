@@ -12,6 +12,14 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- Android 11+ package visibility: TextToSpeech must be able to bind to
+         the installed engine (for example eSpeak NG on the test emulator). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".EcoApp"
         android:allowBackup="false"
