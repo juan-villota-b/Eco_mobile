@@ -209,6 +209,23 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             }
         }
         viewModelScope.launch {
+            container.vision.results.collect { result ->
+                _state.update {
+                    it.copy(
+                        vision = it.vision.copy(
+                            status = if (result.status.isBlank()) it.vision.status else result.status,
+                            message = result.message,
+                            modelReady = container.vision.ready,
+                        ),
+                        metrics = it.metrics.copy(
+                            visionMs = if (result.inferenceMs > 0f) result.inferenceMs else it.metrics.visionMs,
+                            visionMedianMs = if (result.medianInferenceMs > 0f) result.medianInferenceMs else it.metrics.visionMedianMs,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             container.llm.llmState.collect { llm ->
                 _state.update {
                     it.copy(
@@ -247,7 +264,18 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         refreshPermissions()
         refreshReminders()
         scheduler.rescheduleAll()
-        if (_state.value.handsFree && hasMicrophone()) startListening()
+        if (pendingTalk && hasMicrophone()) {
+            pendingTalk = false
+            startListening()
+            return
+        }
+        if (pendingCamera && hasCamera()) {
+            pendingCamera = false
+            _state.update { it.copy(cameraActive = true) }
+        }
+        if (_state.value.handsFree && hasMicrophone() && !container.asr.asrState.value.isListening) {
+            startListening()
+        }
     }
 
     fun onPause() {
@@ -361,7 +389,8 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             return
         }
         val now = SystemClock.elapsedRealtime()
-        val fps = _state.value.settings.cameraFps.coerceAtLeast(1)
+        val settings = _state.value.settings
+        val fps = (if (settings.lowPower) 2 else settings.cameraFps).coerceAtLeast(1)
         val interval = 1_000L / fps
         if (frameBusy || now - lastFrameAt < interval) {
             bitmap.recycle()
@@ -534,7 +563,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         viewModelScope.launch {
             if (_state.value.llm.download.active) return@launch
             _state.update { it.copy(snackbar = "Descargando LFM2.5-350M…") }
-            val ok = container.llm.downloadModel()
+            val ok = withContext(Dispatchers.IO) { container.llm.downloadModel() }
             refreshModels()
             _state.update {
                 it.copy(
@@ -558,7 +587,9 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 return@launch
             }
             _state.update { it.copy(status = EcoStatus.THINKING, statusDetail = "Cargando modelo") }
-            val ok = runCatching { container.llm.loadModel(file.absolutePath) }.getOrDefault(false)
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { container.llm.loadModel(file.absolutePath) }.getOrDefault(false)
+            }
             refreshModels()
             _state.update {
                 it.copy(
@@ -571,20 +602,25 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     override fun onUnloadLlm() {
-        container.llm.unload()
-        refreshModels()
+        viewModelScope.launch(Dispatchers.IO) {
+            if (container.llm.ready) container.llm.unload()
+            refreshModels()
+        }
     }
 
     override fun onDeleteLlm() {
-        val deleted = container.llm.deleteModel()
-        refreshModels()
-        _state.update {
-            it.copy(snackbar = if (deleted) "Modelo eliminado." else "No había modelo instalado.")
+        viewModelScope.launch(Dispatchers.IO) {
+            if (container.llm.ready) container.llm.unload()
+            val deleted = container.llm.deleteModel()
+            refreshModels()
+            _state.update {
+                it.copy(snackbar = if (deleted) "Modelo eliminado." else "No había modelo instalado.")
+            }
         }
     }
 
     override fun onSelfTest() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(selfTest = "Ejecutando autodiagnóstico…") }
             val report = buildString {
                 appendLine("Eco ${BuildConfig.VERSION_NAME}")
