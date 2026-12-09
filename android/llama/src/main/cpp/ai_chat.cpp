@@ -443,9 +443,12 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
         return 2;
     }
 
-    // Update position
-    current_position += user_prompt_size;
-    stop_generation_position = current_position + user_prompt_size + n_predict;
+    // Update position. The prompt was already decoded by this point, so the
+    // generation budget is measured from the end of the prompt, not from the
+    // position before it (the previous formula allowed an extra prompt-length
+    // worth of tokens).
+    current_position += (int) user_tokens.size();
+    stop_generation_position = current_position + n_predict;
     return 0;
 }
 
