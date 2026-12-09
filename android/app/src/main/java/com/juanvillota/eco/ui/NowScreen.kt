@@ -183,6 +183,7 @@ private fun NowHeader(
         Text(
             text = stringResource(R.string.app_name),
             modifier = Modifier
+                .testTag("now_title")
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -229,7 +230,9 @@ private fun StatusChip(status: EcoStatus) {
     val label = statusLabel(status)
     val description = stringResource(R.string.status_label, label)
     Surface(
-        modifier = Modifier.semantics(mergeDescendants = true) {
+        modifier = Modifier
+            .testTag("status_text")
+            .semantics(mergeDescendants = true) {
             contentDescription = description
             liveRegion = LiveRegionMode.Polite
         },
@@ -253,6 +256,7 @@ private fun AnswerPanel(state: UiState) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("answer_text")
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
             },
@@ -302,6 +306,7 @@ private fun ModeControls(
             onCheckedChange = actions::onHandsFreeToggle,
             body = stringResource(R.string.now_hands_free_description),
             minHeight = EcoDimens.MinTouchTarget,
+            testTag = "hands_free_toggle",
         )
         CameraButton(active = state.cameraActive, actions = actions)
     }
@@ -330,6 +335,7 @@ private fun CameraButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = EcoDimens.MinTouchTarget)
+                .testTag("camera_toggle")
                 .semantics { contentDescription = description },
             border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
         ) {
@@ -341,6 +347,7 @@ private fun CameraButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = EcoDimens.MinTouchTarget)
+                .testTag("camera_toggle")
                 .semantics { contentDescription = description },
             border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
         ) {
@@ -378,9 +385,11 @@ private fun CountPanel(
             )
             Text(
                 text = formatPesos(count.total),
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier = Modifier
+                    .testTag("count_total")
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                    },
                 style = MaterialTheme.typography.displayMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -964,6 +973,7 @@ private fun NowActionBar(
                 onClick = actions::onTalk,
                 modifier = Modifier
                     .size(EcoDimens.TalkButton)
+                    .testTag("talk_button")
                     .semantics { contentDescription = talkDescription },
                 shape = CircleShape,
                 contentPadding = PaddingValues(8.dp),
@@ -982,7 +992,8 @@ private fun NowActionBar(
                     onClick = actions::onRepeat,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = EcoDimens.MinTouchTarget),
+                        .heightIn(min = EcoDimens.MinTouchTarget)
+                        .testTag("repeat_button"),
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Text(
@@ -994,7 +1005,8 @@ private fun NowActionBar(
                     onClick = actions::onStop,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = EcoDimens.MinTouchTarget),
+                        .heightIn(min = EcoDimens.MinTouchTarget)
+                        .testTag("stop_button"),
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Text(

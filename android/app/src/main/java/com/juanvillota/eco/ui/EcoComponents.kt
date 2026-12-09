@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -187,10 +188,12 @@ fun EcoToggleRow(
     modifier: Modifier = Modifier,
     body: String? = null,
     minHeight: Dp = 72.dp,
+    testTag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .toggleable(
