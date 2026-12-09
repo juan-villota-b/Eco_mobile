@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.juanvillota.acompana"
+    namespace = "com.juanvillota.eco"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.juanvillota.acompana"
+        applicationId = "com.juanvillota.eco"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

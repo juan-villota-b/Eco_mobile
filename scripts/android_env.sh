@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Entorno de desarrollo para Acompaña Android.
+# Entorno de desarrollo para Eco Android.
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"

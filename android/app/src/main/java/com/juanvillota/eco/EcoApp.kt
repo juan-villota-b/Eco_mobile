@@ -1,8 +1,8 @@
-package com.juanvillota.acompana
+package com.juanvillota.eco
 
 import android.app.Application
 
-class AcompanaApp : Application() {
+class EcoApp : Application() {
     lateinit var container: AppContainer
         private set
 

@@ -1,4 +1,4 @@
-package com.juanvillota.acompana.ui
+package com.juanvillota.eco.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -10,7 +10,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-private val AcompanaColors = darkColorScheme(
+private val EcoColors = darkColorScheme(
     primary = Color(0xFFF3B33D),
     onPrimary = Color(0xFF201400),
     primaryContainer = Color(0xFF4A3508),
@@ -27,7 +27,7 @@ private val AcompanaColors = darkColorScheme(
     onError = Color(0xFF690005),
 )
 
-private val AcompanaTypography = Typography(
+private val EcoTypography = Typography(
     displayLarge = TextStyle(fontSize = 48.sp, lineHeight = 54.sp, fontWeight = FontWeight.Bold),
     displayMedium = TextStyle(fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold),
     headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold),
@@ -42,10 +42,10 @@ private val AcompanaTypography = Typography(
 )
 
 @Composable
-fun AcompanaTheme(content: @Composable () -> Unit) {
+fun EcoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = AcompanaColors,
-        typography = AcompanaTypography,
+        colorScheme = EcoColors,
+        typography = EcoTypography,
         content = content,
     )
 }

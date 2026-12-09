@@ -1,4 +1,4 @@
-package com.juanvillota.acompana
+package com.juanvillota.eco
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
-import com.juanvillota.acompana.ui.AcompanaTheme
+import com.juanvillota.eco.ui.EcoTheme
 
 class MainActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(
@@ -21,8 +21,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestRuntimePermissions()
         setContent {
-            AcompanaTheme {
-                Text("Acompaña Android")
+            EcoTheme {
+                Text("Eco Android")
             }
         }
     }
@@ -46,5 +46,5 @@ class MainActivity : ComponentActivity() {
 @Preview(showBackground = true)
 @Composable
 private fun PreviewApp() {
-    AcompanaTheme { Text("Acompaña Android") }
+    EcoTheme { Text("Eco Android") }
 }

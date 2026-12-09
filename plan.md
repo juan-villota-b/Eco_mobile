@@ -1,4 +1,4 @@
-# Plan — Acompaña Android
+# Plan — Eco Android
 
 **Proyecto:** `/home/juan-david/Documentos/Semestre_VIII/Vision_mobile`  
 **Estado:** herramientas instaladas, esqueleto Android movido, commit base `e8d2bf1` y cuatro worktrees creados.  
@@ -10,7 +10,7 @@ core/UI/ML que se repartirán entre los subagentes.
 
 ## 1. Objetivo
 
-Migrar Acompaña a una app Android nativa que corra **todo en el teléfono**:
+Migrar Eco a una app Android nativa que corra **todo en el teléfono**:
 
 - Detección de billetes con detector de una clase + clasificador de 7 clases.
 - Voz a texto offline con Vosk.
@@ -28,7 +28,7 @@ Migrar Acompaña a una app Android nativa que corra **todo en el teléfono**:
 ## 2. Restricciones y decisiones
 
 1. **No hay teléfono físico en esta etapa.** Todo se valida en el emulador
-   Android `acompana` (Android 35, x86_64). El rendimiento del emulador no
+   Android `eco` (Android 35, x86_64). El rendimiento del emulador no
    representa al Infinix Note 40 Pro.
 2. **350M primero.** El objetivo es que el flujo completo funcione con el modelo
    pequeño; después se mide 1.2B.
@@ -83,7 +83,7 @@ cómodo. Para el MVP con 350M, 8 GB sobra.
 | Build Tools | 35.0.0 |
 | Platform Tools | 37.0.3 (adb 1.0.41) |
 | Emulator | 37.3.10.0 |
-| AVD | `acompana` (Android 35, default x86_64) |
+| AVD | `eco` (Android 35, default x86_64) |
 | NDK | 28.1.13356709 |
 | CMake | 3.22.1 |
 | Gradle | 8.13 (`$HOME/Android/gradle-8.13`) |
@@ -231,7 +231,7 @@ Contratos base (orquestador)
 
 - SDK, emulador, NDK, CMake, Gradle, Android Studio, scrcpy, Maestro, bundletool,
   jadx, MCP.
-- AVD `acompana`.
+- AVD `eco`.
 - `opencode.jsonc` y agentes.
 - `scripts/fetch_deps.sh`.
 - Commit base `e8d2bf1`.
@@ -241,13 +241,13 @@ Contratos base (orquestador)
 
 ### Fase 1 — Esqueleto compilable
 
-- Completar `AppContainer`, `AcompanaApp`, `MainActivity`.
+- Completar `AppContainer`, `EcoApp`, `MainActivity`.
 - Gradle wrapper y `local.properties`.
 - Tema, recursos, strings.
 - Build debug vacío + instalación en emulador.
 - Contratos: `VisionResult`, `AgentResult`, `UiState`, `LlmState`.
 
-**Aceptación:** `./gradlew :app:assembleDebug` y la app abre en `acompana`.
+**Aceptación:** `./gradlew :app:assembleDebug` y la app abre en `eco`.
 
 ### Fase 2 — Core determinístico
 
@@ -315,7 +315,7 @@ de datos.
 
 ### Pantalla “Ahora”
 
-- Título “Acompaña” y estado (“Listo”, “Escuchando”, “Pensando”, “Hablando”).
+- Título “Eco” y estado (“Listo”, “Escuchando”, “Pensando”, “Hablando”).
 - Botón gigante de 160–200 dp: “Hablar” / “Manos libres”.
 - Última respuesta en texto grande.
 - Botones “Repetir” y “Detener”.
@@ -354,18 +354,18 @@ export PATH="$HOME/Android/Sdk/platform-tools:$HOME/Android/Sdk/emulator:$HOME/A
 bash scripts/fetch_deps.sh
 
 # Emulador
-$ANDROID_HOME/emulator/emulator -avd acompana -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 &
+$ANDROID_HOME/emulator/emulator -avd eco -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 4 &
 
 # Build / instalar
 cd android
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.juanvillota.acompana.debug/com.juanvillota.acompana.MainActivity
+adb shell am start -n com.juanvillota.eco.debug/com.juanvillota.eco.MainActivity
 
 # Ver en vivo
-scrcpy --window-title "Acompaña" --stay-awake
-adb logcat -s Acompana:V AndroidRuntime:E
-adb exec-out screencap -p > /tmp/opencode/acompana.png
+scrcpy --window-title "Eco" --stay-awake
+adb logcat -s Eco:V AndroidRuntime:E
+adb exec-out screencap -p > /tmp/opencode/eco.png
 
 # Pruebas
 ./gradlew :app:testDebugUnitTest
