@@ -1,0 +1,38 @@
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/.cxx/
+android/.kotlin/
+*.apk
+*.aab
+*.apks
+
+# Native and model artifacts
+vendor/llama.cpp/
+models/*
+!models/README.md
+android/app/src/main/assets/vision/*.onnx
+android/app/src/main/assets/vosk/*.zip
+android/app/src/main/assets/llm/*.gguf
+*.gguf
+*.onnx
+*.pt
+*.bin
+*.zip
+*.tar.bz2
+
+# Worktrees (managed by the orchestrator)
+# BEGIN oh-my-opencode-slim worktrees
+.slim/worktrees/
+.slim/worktrees.json
+# END oh-my-opencode-slim worktrees
+
+# Runtime and local data
+*.log
+*.tmp
+.DS_Store
+.env
+.env.*
