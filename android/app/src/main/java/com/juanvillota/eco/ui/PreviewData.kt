@@ -22,6 +22,8 @@ import com.juanvillota.eco.contract.VisionUi
 /** No-op actions so every screen can be rendered in @Preview without a ViewModel. */
 internal object PreviewEcoActions : EcoActions {
     override fun onTalk() = Unit
+    override fun onTalkStart() = Unit
+    override fun onTalkStop() = Unit
     override fun onHandsFreeToggle() = Unit
     override fun onStop() = Unit
     override fun onRepeat() = Unit

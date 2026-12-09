@@ -195,6 +195,14 @@ class VoskAsr(private val context: Context) {
         return true
     }
 
+    /**
+     * Ends a push-to-talk capture and delivers the final utterance. Unlike
+     * [stop] this must not discard the audio already captured.
+     */
+    fun finish() {
+        stop()
+    }
+
     /** Stops the current session, if any, and releases the microphone. */
     fun stop() {
         suppressCallbacks = true

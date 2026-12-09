@@ -20,6 +20,8 @@ data class AsrState(
     val message: String = "",
     val lastPartial: String = "",
     val lastResult: String = "",
+    /** Input level 0..1 while capturing; drives the talk-button waveform. */
+    val level: Float = 0f,
 ) {
     val isListening: Boolean get() = status == AsrStatus.LISTENING
     val isAvailable: Boolean get() = status != AsrStatus.UNAVAILABLE && status != AsrStatus.ERROR

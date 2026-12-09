@@ -328,6 +328,22 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         startListening()
     }
 
+    override fun onTalkStart() {
+        if (!hasMicrophone()) {
+            pendingTalk = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
+            return
+        }
+        if (_state.value.status == EcoStatus.LISTENING) return
+        container.tts.stop()
+        startListening()
+    }
+
+    override fun onTalkStop() {
+        if (!container.asr.asrState.value.isListening) return
+        container.asr.finish()
+    }
+
     override fun onHandsFreeToggle() {
         val enabled = !_state.value.handsFree
         _state.update { it.copy(handsFree = enabled) }

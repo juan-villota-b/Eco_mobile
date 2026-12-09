@@ -21,6 +21,9 @@ data class VisionUi(
     val medianInferenceMs: Float = 0f,
     val modelReady: Boolean = false,
     val lastSample: String = "",
+    /** Size of the analyzed frame, for mapping normalized boxes over the preview. */
+    val frameWidth: Int = 0,
+    val frameHeight: Int = 0,
 )
 
 data class LlmUi(
@@ -99,6 +102,23 @@ data class ChatUi(
     val updatedAt: Long,
 )
 
+/** Who authored one line of the live conversation on the "Ahora" screen. */
+enum class MessageRole { PERSON, ECO, VISION, SYSTEM }
+
+/**
+ * One entry of the live conversation. [denomination] and [confidence] are only
+ * set for [MessageRole.VISION] entries so the UI can render a banknote chip.
+ */
+data class MessageUi(
+    val id: Long,
+    val role: MessageRole,
+    val text: String,
+    val timestamp: Long = System.currentTimeMillis(),
+    val denomination: Int? = null,
+    val confidence: Float? = null,
+    val counting: Boolean = false,
+)
+
 /** Everything the Compose layer renders. Immutable and safe to diff. */
 data class UiState(
     val status: EcoStatus = EcoStatus.READY,
@@ -120,6 +140,7 @@ data class UiState(
     val models: ModelsUi = ModelsUi(),
     val reminders: List<ReminderUi> = emptyList(),
     val chats: List<ChatUi> = emptyList(),
+    val messages: List<MessageUi> = emptyList(),
     val selfTest: String = "",
     val snackbar: String? = null,
     val appVersion: String = "",
@@ -130,7 +151,15 @@ data class UiState(
  * Compose layer never touches stores, ONNX, Vosk or llama.cpp directly.
  */
 interface EcoActions {
+    /** Toggles listening; kept for accessibility actions and compatibility. */
     fun onTalk()
+
+    /** Push-to-talk: the finger went down on the talk control. */
+    fun onTalkStart()
+
+    /** Push-to-talk: the finger came up; capture must finalize the utterance. */
+    fun onTalkStop()
+
     fun onHandsFreeToggle()
     fun onStop()
     fun onRepeat()
