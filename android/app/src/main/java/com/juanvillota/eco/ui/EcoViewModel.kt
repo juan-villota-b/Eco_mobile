@@ -26,6 +26,8 @@ import com.juanvillota.eco.contract.DownloadState
 import com.juanvillota.eco.contract.EcoActions
 import com.juanvillota.eco.contract.EcoStatus
 import com.juanvillota.eco.contract.LlmUi
+import com.juanvillota.eco.contract.MessageRole
+import com.juanvillota.eco.contract.MessageUi
 import com.juanvillota.eco.contract.MetricsUi
 import com.juanvillota.eco.contract.ModelFileUi
 import com.juanvillota.eco.contract.ModelsUi
@@ -96,6 +98,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     private var listeningJob: Job? = null
     private var pendingTalk = false
     private var pendingCamera = false
+    private var messageSeq = 0L
 
     private val reminderReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -107,6 +110,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             }
             val text = intent.getStringExtra(ReminderReceiver.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) {
+                appendMessage(MessageRole.ECO, text)
                 _state.update {
                     it.copy(
                         answer = text,
@@ -216,6 +220,8 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                             status = if (result.status.isBlank()) it.vision.status else result.status,
                             message = result.message,
                             modelReady = container.vision.ready,
+                            frameWidth = if (result.width > 0) result.width else it.vision.frameWidth,
+                            frameHeight = if (result.height > 0) result.height else it.vision.frameHeight,
                         ),
                         metrics = it.metrics.copy(
                             visionMs = if (result.inferenceMs > 0f) result.inferenceMs else it.metrics.visionMs,
@@ -306,6 +312,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     fun consumeOpenReminder(id: Int) {
         val text = container.reminders.pending().firstOrNull { it.id == id }?.text ?: return
+        appendMessage(MessageRole.ECO, text)
         _state.update { it.copy(answer = text, snackbar = text) }
         speak(text)
     }
@@ -342,6 +349,18 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onTalkStop() {
         if (!container.asr.asrState.value.isListening) return
         container.asr.finish()
+    }
+
+    override fun onTalkCancel() {
+        listeningJob?.cancel()
+        container.asr.stop()
+        _state.update {
+            it.copy(
+                status = EcoStatus.READY,
+                statusDetail = "Listo",
+                transcript = "",
+            )
+        }
     }
 
     override fun onHandsFreeToggle() {
@@ -488,6 +507,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     vision = it.vision.copy(lastSample = sample),
                 )
             }
+            appendMessage(MessageRole.ECO, answer)
             speak(answer)
         }
     }
@@ -499,6 +519,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             pendingCamera = true
             requestPermissions(arrayOf(Manifest.permission.CAMERA))
         }
+        appendMessage(MessageRole.SYSTEM, "Conteo iniciado.")
         speak("Conteo iniciado. Muéstrame un billete y lo cuento.")
     }
 
@@ -507,6 +528,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         _state.update { it.copy(count = update.toUi(), cameraActive = false) }
         val answer = "Conteo terminado: ${update.count} billetes, total ${update.total} pesos."
         _state.update { it.copy(answer = answer) }
+        appendMessage(MessageRole.ECO, answer)
         speak(answer)
     }
 
@@ -518,24 +540,34 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         }
         val update = container.ledger.addManual(denomination)
         _state.update { it.copy(count = update.toUi()) }
+        appendMessage(
+            role = MessageRole.VISION,
+            text = "Billete de ${denominationToWords(denomination)}",
+            denomination = denomination,
+            confidence = container.vision.lastResult().detections.firstOrNull()?.confidence,
+            counting = true,
+        )
         speak("Agregué ${denominationToWords(denomination)}. Total ${update.total} pesos.")
     }
 
     override fun onCountUndo() {
         val update = container.ledger.undo()
         _state.update { it.copy(count = update.toUi()) }
+        appendMessage(MessageRole.SYSTEM, "Quité el último billete.")
         speak("Quité el último billete. Total ${update.total} pesos.")
     }
 
     override fun onCountReset() {
         val update = container.ledger.reset()
         _state.update { it.copy(count = update.toUi()) }
+        appendMessage(MessageRole.SYSTEM, "Conteo reiniciado.")
         speak("Conteo reiniciado.")
     }
 
     override fun onCountTotal() {
         val update = container.ledger.snapshot()
         _state.update { it.copy(count = update.toUi(lastAdded = null)) }
+        appendMessage(MessageRole.SYSTEM, "Llevas ${update.count} billetes, total ${update.total} pesos.")
         speak("Llevas ${update.count} billetes, total ${update.total} pesos.")
     }
 
@@ -771,12 +803,46 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         _state.update { it.copy(snackbar = null) }
     }
 
+    /**
+     * Appends one line to the live conversation. Consecutive identical lines
+     * within a short window are ignored so a camera stream cannot spam the
+     * timeline; the list is bounded to keep memory flat during long sessions.
+     */
+    private fun appendMessage(
+        role: MessageRole,
+        text: String,
+        denomination: Int? = null,
+        confidence: Float? = null,
+        counting: Boolean = false,
+    ) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val now = System.currentTimeMillis()
+        _state.update { current ->
+            val last = current.messages.lastOrNull()
+            if (last != null && last.role == role && last.text == clean && now - last.timestamp < 1_500L) {
+                return@update current
+            }
+            val next = current.messages + MessageUi(
+                id = ++messageSeq,
+                role = role,
+                text = clean,
+                timestamp = now,
+                denomination = denomination,
+                confidence = confidence,
+                counting = counting,
+            )
+            current.copy(messages = next.takeLast(80))
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Internals
     // ---------------------------------------------------------------------
 
     private fun handleText(text: String, source: String) {
         viewModelScope.launch {
+            appendMessage(MessageRole.PERSON, text)
             _state.update {
                 it.copy(
                     status = EcoStatus.THINKING,
@@ -793,6 +859,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     )
                 }
             applyAgentResult(result, remindersBefore)
+            appendMessage(MessageRole.ECO, result.display.ifBlank { result.spoken })
             _state.update {
                 it.copy(
                     status = when {
@@ -899,6 +966,8 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     medianInferenceMs = result.medianInferenceMs,
                     modelReady = container.vision.ready,
                     lastSample = it.vision.lastSample,
+                    frameWidth = result.width,
+                    frameHeight = result.height,
                 ),
                 metrics = it.metrics.copy(
                     visionMs = result.inferenceMs,
@@ -910,8 +979,17 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         if (count.counting) {
             val update = container.ledger.observe(result.detections.map { it.denomination })
             _state.update { it.copy(count = update.toUi()) }
-            if (update.added != null && _state.value.settings.announceDetections) {
-                speak("Agregué ${denominationToWords(update.added)}. Total ${update.total} pesos.")
+            if (update.added != null) {
+                appendMessage(
+                    role = MessageRole.VISION,
+                    text = "Billete de ${denominationToWords(update.added)}",
+                    denomination = update.added,
+                    confidence = result.detections.firstOrNull { it.denomination == update.added }?.confidence,
+                    counting = true,
+                )
+                if (_state.value.settings.announceDetections) {
+                    speak("Agregué ${denominationToWords(update.added)}. Total ${update.total} pesos.")
+                }
             }
             return
         }
@@ -931,6 +1009,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         lastAnnouncedDenomination = single.denomination
         lastAnnounceAt = now
         announcementStreak = 0
+        appendMessage(
+            role = MessageRole.VISION,
+            text = "Detecté un billete de ${denominationToWords(single.denomination)}",
+            denomination = single.denomination,
+            confidence = single.confidence,
+        )
         speak("Veo un billete de ${denominationToWords(single.denomination)}.")
     }
 

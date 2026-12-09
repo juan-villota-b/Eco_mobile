@@ -160,6 +160,9 @@ interface EcoActions {
     /** Push-to-talk: the finger came up; capture must finalize the utterance. */
     fun onTalkStop()
 
+    /** Push-to-talk: the gesture was cancelled; discard the utterance. */
+    fun onTalkCancel()
+
     fun onHandsFreeToggle()
     fun onStop()
     fun onRepeat()

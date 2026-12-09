@@ -24,6 +24,7 @@ internal object PreviewEcoActions : EcoActions {
     override fun onTalk() = Unit
     override fun onTalkStart() = Unit
     override fun onTalkStop() = Unit
+    override fun onTalkCancel() = Unit
     override fun onHandsFreeToggle() = Unit
     override fun onStop() = Unit
     override fun onRepeat() = Unit
