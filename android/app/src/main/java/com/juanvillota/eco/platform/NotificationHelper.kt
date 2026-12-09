@@ -1,13 +1,16 @@
 package com.juanvillota.eco.platform
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.juanvillota.eco.MainActivity
 import com.juanvillota.eco.R
 
@@ -30,6 +33,16 @@ object NotificationHelper {
     }
 
     fun showReminder(context: Context, id: Int, text: String, kind: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // The reminder still fires and is spoken in-app; the notification is
+            // simply suppressed when the user denied POST_NOTIFICATIONS.
+            return
+        }
         val open = PendingIntent.getActivity(
             context,
             id,

@@ -29,6 +29,13 @@ class AndroidTts(private val context: Context) : TtsEngine {
     private val utteranceCounter = AtomicInteger(0)
     private var pendingText: String? = null
 
+    /** Status delivered by a synchronous constructor callback, applied after assignment. */
+    @Volatile
+    private var pendingInitStatus: Int? = null
+
+    @Volatile
+    private var initialized = false
+
     @Volatile
     private var shuttingDown = false
 
@@ -38,15 +45,35 @@ class AndroidTts(private val context: Context) : TtsEngine {
     fun initialize() {
         if (tts != null || shuttingDown) return
         state.value = TtsState(status = TtsStatus.INITIALIZING, message = "Iniciando voz…")
-        tts = TextToSpeech(context.applicationContext) { status -> onInitialized(status) }
+        try {
+            val created = TextToSpeech(context.applicationContext) { status ->
+                onInitialized(status)
+            }
+            tts = created
+            // Some engines invoke the listener synchronously, before the
+            // constructor returns and `tts` can be assigned. Replay that status
+            // now that the instance exists.
+            pendingInitStatus?.let { status ->
+                pendingInitStatus = null
+                onInitialized(status)
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "No se pudo crear TextToSpeech", error)
+            state.value = TtsState(
+                status = TtsStatus.UNAVAILABLE,
+                message = "No se pudo iniciar el motor de voz.",
+            )
+        }
     }
 
     private fun onInitialized(status: Int) {
+        if (initialized || shuttingDown) return
         val engine = tts
         if (engine == null) {
-            state.value = TtsState(status = TtsStatus.UNAVAILABLE, message = "Motor de voz no disponible.")
+            pendingInitStatus = status
             return
         }
+        initialized = true
         if (status != TextToSpeech.SUCCESS) {
             Log.w(TAG, "TextToSpeech init failed: $status")
             state.value = TtsState(
@@ -111,7 +138,12 @@ class AndroidTts(private val context: Context) : TtsEngine {
             initialize()
             return
         }
-        if (state.value.status == TtsStatus.UNAVAILABLE) return
+        val status = state.value.status
+        if (status == TtsStatus.UNAVAILABLE || status == TtsStatus.ERROR) return
+        if (status == TtsStatus.INITIALIZING) {
+            pendingText = clean
+            return
+        }
         val utteranceId = "eco-tts-${utteranceCounter.incrementAndGet()}"
         val result = engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result == TextToSpeech.ERROR) {
