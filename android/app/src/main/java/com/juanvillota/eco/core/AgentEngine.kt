@@ -3,15 +3,21 @@ package com.juanvillota.eco.core
 import android.content.Context
 import com.juanvillota.eco.contract.AgentResult
 import com.juanvillota.eco.contract.CountUpdate
+import com.juanvillota.eco.contract.Destination
 import com.juanvillota.eco.contract.LlmPort
 import com.juanvillota.eco.contract.VisionPort
+import com.juanvillota.eco.contract.VisionResult
+import kotlin.math.roundToLong
 
 /**
- * Baseline stub replaced by the android-core lane. Preserve this constructor
- * shape so AppContainer keeps compiling in every worktree.
+ * Deterministic Spanish agent for Eco.
+ *
+ * Money, time, counting, reminders, change and navigation never pass through
+ * the LLM. The model is only invited to phrase open conversation when it is
+ * ready; every critical answer comes from the local rules in this class.
  */
 class AgentEngine(
-    context: Context,
+    @Suppress("UNUSED_PARAMETER") context: Context?,
     private val settings: SettingsStore,
     private val metrics: MetricsStore,
     private val chats: ChatStore,
@@ -20,16 +26,601 @@ class AgentEngine(
     private val expenses: ExpenseStore,
     private val vision: VisionPort? = null,
     private val llm: LlmPort? = null,
+    @Suppress("UNUSED_PARAMETER") private val tts: Any? = null,
+    private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
+    /** Constructor without an Android Context, used by JVM tests. */
+    constructor(
+        settings: SettingsStore,
+        metrics: MetricsStore,
+        chats: ChatStore,
+        ledger: Ledger,
+        reminders: ReminderStore,
+        expenses: ExpenseStore,
+        vision: VisionPort? = null,
+        llm: LlmPort? = null,
+        clock: () -> Long = { System.currentTimeMillis() },
+    ) : this(
+        null,
+        settings,
+        metrics,
+        chats,
+        ledger,
+        reminders,
+        expenses,
+        vision,
+        llm,
+        null,
+        clock,
+    )
+
     suspend fun handle(text: String, source: String = "text"): AgentResult {
-        val answer = when {
-            text.contains("hora", ignoreCase = true) -> "Función en construcción."
-            else -> "Todavía no puedo procesar esa orden."
+        val started = System.nanoTime()
+        val clean = text.trim()
+        val now = clock()
+        val result = try {
+            if (clean.isEmpty()) {
+                AgentResult(
+                    action = "none",
+                    spoken = "No escuché una orden. Dime, por ejemplo: ¿qué hora es?",
+                )
+            } else {
+                dispatch(clean, source, now)
+            }
+        } catch (_: Exception) {
+            AgentResult.error(
+                "No pude completar esa orden. Intenta de nuevo con una frase corta.",
+            )
         }
-        chats.create(text, answer, action = "none", source = source)
-        return AgentResult(action = "none", spoken = answer)
+        val elapsed = (System.nanoTime() - started) / 1_000_000.0
+        record(result, clean, source, elapsed)
+        return result
     }
 
     fun countSnapshot(): CountUpdate = ledger.snapshot()
+
     fun pendingReminders(): List<Reminder> = reminders.pending()
+
+    private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
+        val route = resolveRoute(text, now)
+        if (route == null) {
+            if (AgentRouter.isImperativeWithoutRoute(text)) {
+                return AgentResult("none", COMMAND_HINT)
+            }
+            return conversation(text)
+        }
+        return execute(route, text, source, now)
+    }
+
+    private fun resolveRoute(text: String, now: Long): AgentRoute? {
+        var route = AgentRouter.route(text, now)
+        if (!ledger.snapshot().counting) return route
+
+        if (route?.action == "count_stop" && AgentRouter.isCountQuestion(text)) {
+            route = null
+        }
+        if (route != null && route.action in COUNT_KEEP_ACTIONS) return route
+
+        when (AgentRouter.classifyCountIntent(text)) {
+            "stop" -> return AgentRoute("count_stop")
+            "continue" -> return AgentRoute("count_continue")
+        }
+        return route
+    }
+
+    private suspend fun execute(
+        route: AgentRoute,
+        text: String,
+        source: String,
+        now: Long,
+    ): AgentResult {
+        val arguments = route.arguments
+        return when (route.action) {
+            "repeat_last" -> repeatLast()
+            "count_start" -> {
+                ledger.start()
+                AgentResult(
+                    "count_start",
+                    "Modo conteo activado. Conteo en cero. Muestra un billete a la vez y te diré el total. Di termina de contar cuando termines.",
+                )
+            }
+            "count_add" -> countAdd()
+            "count_continue" -> AgentResult(
+                "count_continue",
+                "Sigo contando. ${countSummary(ledger.snapshot(), detail = false)}",
+            )
+            "count_stop" -> {
+                ledger.stop()
+                AgentResult(
+                    "count_stop",
+                    "Conteo terminado. ${countSummary(ledger.snapshot(), detail = true)}",
+                )
+            }
+            "count_total" -> AgentResult(
+                "count_total",
+                countSummary(ledger.snapshot(), detail = false),
+            )
+            "ledger_undo" -> {
+                val before = ledger.snapshot()
+                ledger.undo()
+                val answer = if (before.count == 0) {
+                    "No había nada que deshacer."
+                } else {
+                    "Quité el último billete. ${countSummary(ledger.snapshot(), detail = false)}"
+                }
+                AgentResult("ledger_undo", answer)
+            }
+            "ledger_reset" -> {
+                ledger.reset()
+                AgentResult("ledger_reset", "Conteo reiniciado. Llevas cero pesos.")
+            }
+            "inspect_money" -> inspectMoney(arguments["expected"] as? String ?: "", now)
+            "expense_add" -> expenseAdd(arguments, now)
+            "expense_total" -> expenseTotal(now)
+            "expense_list" -> expenseList(now)
+            "reminder_set" -> reminderSet(arguments, now)
+            "reminder_list" -> reminderList(now)
+            "reminder_cancel" -> reminderCancel(arguments)
+            "reminder_cancel_last" -> reminderCancelLast(arguments)
+            "reminder_clear" -> reminderClear()
+            "reminder_reschedule" -> reminderReschedule(arguments, now)
+            "calc_sum" -> calcSum(arguments)
+            "calc_percent" -> calcPercent(arguments)
+            "calc_math" -> calcMath(arguments)
+            "calc_change" -> calcChange(arguments)
+            "help" -> AgentResult("help", HELP_TEXT, navigate = Destination.HELP)
+            "time" -> timeAnswer(arguments, now)
+            "time_until" -> timeUntil(arguments, now)
+            "camera_start" -> AgentResult("camera_start", "Enciendo la cámara.")
+            "camera_stop" -> AgentResult("camera_stop", "Apago la cámara.")
+            "hands_free_start" -> AgentResult(
+                "hands_free_start",
+                "Activo manos libres. Di ${settings.snapshot().wakeWord} y luego tu orden.",
+            )
+            "hands_free_stop" -> AgentResult("hands_free_stop", "Desactivo manos libres.")
+            "stop_audio" -> AgentResult("stop_audio", "Detengo el audio.")
+            "view_now" -> AgentResult("view_now", "Vuelvo al inicio.", navigate = Destination.NOW)
+            "view_advanced" -> AgentResult(
+                "view_advanced",
+                "Abro la pantalla avanzada.",
+                navigate = Destination.ADVANCED,
+            )
+            "view_chats" -> AgentResult("view_chats", "Abro los chats.", navigate = Destination.CHATS)
+            "view_metrics" -> AgentResult(
+                "view_metrics",
+                "Abro las métricas.",
+                navigate = Destination.METRICS,
+            )
+            "view_settings" -> AgentResult(
+                "view_settings",
+                "Abro los ajustes.",
+                navigate = Destination.SETTINGS,
+            )
+            "view_help" -> AgentResult("view_help", "Abro la ayuda.", navigate = Destination.HELP)
+            "system_status" -> systemStatus()
+            "none" -> AgentResult(
+                "none",
+                route.content.ifBlank { COMMAND_HINT },
+            )
+            else -> conversation(text)
+        }
+    }
+
+    private fun repeatLast(): AgentResult {
+        val previous = chats.lastAssistant().trim()
+        return if (previous.isEmpty()) {
+            AgentResult("repeat_last", "Todavía no tengo una respuesta anterior para repetir.")
+        } else {
+            AgentResult("repeat_last", previous)
+        }
+    }
+
+    private suspend fun countAdd(): AgentResult {
+        if (!ledger.snapshot().counting) {
+            return AgentResult("count_add", "Primero activa el modo contar. Di empieza a contar.")
+        }
+        val result = inspectVision()
+        val detection = result?.detections?.singleOrNull()
+        if (detection == null) {
+            val message = when {
+                result == null ->
+                    "La visión no está disponible ahora. No puedo contar este billete."
+                result.detections.size > 1 ->
+                    "Veo más de un billete. Para no equivocarnos, preséntalos de a uno."
+                else ->
+                    "No veo un solo billete estable. Acércalo, mejora la luz y vuelve a intentar."
+            }
+            return AgentResult("count_add", message)
+        }
+        val update = ledger.addManual(detection.denomination)
+        return AgentResult(
+            "count_add",
+            "Conté ${SpanishNumbers.denominationToWords(detection.denomination)}. " +
+                countSummary(update, detail = false),
+        )
+    }
+
+    private suspend fun inspectMoney(expectedText: String, now: Long): AgentResult {
+        val result = inspectVision()
+        val detection = result?.detections?.firstOrNull()
+        val meta = if (detection != null) {
+            mapOf(
+                "denomination" to detection.denomination.toString(),
+                "confidence" to detection.confidence.toString(),
+            )
+        } else {
+            emptyMap()
+        }
+        val answer = moneyResponse(result, expectedText)
+        return AgentResult("inspect_money", answer, meta = meta)
+    }
+
+    private fun moneyResponse(result: VisionResult?, expectedText: String): String {
+        if (result == null) {
+            return "La cámara y los modelos de visión no están disponibles ahora. " +
+                "Puedo ayudarte con conteo, gastos, vueltas, recordatorios y la hora."
+        }
+        if (result.detections.isEmpty()) {
+            return "Todavía no veo un billete con suficiente confianza. Acerca uno solo a la cámara."
+        }
+        if (result.detections.size > 1) {
+            return "Veo más de un billete. Para no equivocarnos, preséntalos de a uno."
+        }
+        val detection = result.detections.first()
+        val value = detection.denomination
+        if (expectedText.isNotBlank()) {
+            val expected = SpanishNumbers.parseOrNull(expectedText)
+            if (expected == null) {
+                return "Veo un billete de ${SpanishNumbers.denominationToWords(value)}, " +
+                    "pero no entendí el valor que quieres comparar."
+            }
+            if (expected != value.toLong()) {
+                val label = if (SpanishNumbers.isDenomination(expected.toInt())) {
+                    SpanishNumbers.denominationToWords(expected.toInt())
+                } else {
+                    "${SpanishNumbers.amountToWords(expected)}"
+                }
+                return "No. Veo un billete de ${SpanishNumbers.denominationToWords(value)}, no de $label."
+            }
+            return "Sí. El billete visible es de ${SpanishNumbers.denominationToWords(value)}."
+        }
+        val confidence = (detection.confidence * 100f).roundToLong()
+        return "Veo un billete de ${SpanishNumbers.denominationToWords(value)}, " +
+            "con $confidence por ciento de confianza."
+    }
+
+    private suspend fun inspectVision(): VisionResult? {
+        val port = vision ?: return null
+        return try {
+            if (!port.ensureReady()) return null
+            port.inspect()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun expenseAdd(arguments: Map<String, Any>, now: Long): AgentResult {
+        val amount = (arguments["amount"] as? Number)?.toLong() ?: 0L
+        val concept = arguments["concept"] as? String ?: "gasto"
+        val expense = expenses.add(amount, concept, now)
+        val total = expenses.totalToday(now)
+        val answer = if (expense.concept == "gasto") {
+            "Anoté un gasto de ${SpanishNumbers.amountToWords(expense.amount)}. " +
+                "Hoy llevas ${SpanishNumbers.amountToWords(total)} en gastos."
+        } else {
+            "Anoté ${SpanishNumbers.amountToWords(expense.amount)} en ${expense.concept}. " +
+                "Hoy llevas ${SpanishNumbers.amountToWords(total)} en gastos."
+        }
+        return AgentResult("expense_add", answer)
+    }
+
+    private fun expenseTotal(now: Long): AgentResult {
+        val today = expenses.today(now)
+        if (today.isEmpty()) return AgentResult("expense_total", "Hoy no has anotado gastos.")
+        val total = today.sumOf { it.amount }
+        val label = if (today.size == 1) "gasto" else "gastos"
+        return AgentResult(
+            "expense_total",
+            "Hoy has gastado ${SpanishNumbers.amountToWords(total)} en ${today.size} $label.",
+        )
+    }
+
+    private fun expenseList(now: Long): AgentResult {
+        val today = expenses.today(now)
+        if (today.isEmpty()) return AgentResult("expense_list", "Hoy no has anotado gastos.")
+        val parts = today.takeLast(5).joinToString("; ") {
+            "${it.concept}, ${SpanishNumbers.amountToWords(it.amount)}"
+        }
+        return AgentResult("expense_list", "Hoy: $parts.")
+    }
+
+    private fun reminderSet(arguments: Map<String, Any>, now: Long): AgentResult {
+        val dueAt = (arguments["due_at"] as? Number)?.toLong()
+            ?: return AgentResult(
+                "reminder_set",
+                "Dime cuándo te lo recuerdo. Por ejemplo: recuérdame mañana a las cuatro y media de la mañana tomar agua.",
+            )
+        val text = arguments["text"] as? String ?: "Recordatorio"
+        val kind = arguments["kind"] as? String ?: ReminderStore.KIND_REMINDER
+        val reminder = reminders.addAt(text, dueAt, kind)
+        val whenText = SpanishTime.spokenDateTime(reminder.dueAt, now)
+        val answer = if (reminder.text.lowercase() in ReminderStore.REMINDER_KINDS) {
+            "Listo. ${kind.replaceFirstChar { it.uppercase() }} para $whenText."
+        } else {
+            val label = when (kind) {
+                ReminderStore.KIND_ALARM -> "Alarma para"
+                ReminderStore.KIND_TIMER -> "Temporizador para"
+                else -> "Te recuerdo"
+            }
+            "Listo. $label ${reminder.text}, $whenText."
+        }
+        return AgentResult(
+            "reminder_set",
+            answer,
+            meta = mapOf(
+                "reminder_id" to reminder.id.toString(),
+                "due_at" to reminder.dueAt.toString(),
+                "kind" to reminder.kind,
+            ),
+        )
+    }
+
+    private fun reminderList(now: Long): AgentResult {
+        val pending = reminders.pending()
+        if (pending.isEmpty()) {
+            return AgentResult("reminder_list", "No tienes recordatorios pendientes.")
+        }
+        val parts = pending.take(5).joinToString("; ") {
+            "${it.kind} de ${it.text} ${SpanishTime.spokenDateTime(it.dueAt, now)}"
+        }
+        return AgentResult("reminder_list", "Tienes $parts.")
+    }
+
+    private fun reminderCancel(arguments: Map<String, Any>): AgentResult {
+        val query = (arguments["query"] as? String).orEmpty().trim()
+        val removed = reminders.cancelMatching(query)
+        val answer = when {
+            removed.isEmpty() && query.isNotEmpty() ->
+                "No encontré un recordatorio que coincida con $query."
+            removed.isEmpty() -> "No había recordatorios que cancelar."
+            removed.size == 1 -> "Cancelé el ${removed[0].kind} de ${removed[0].text}."
+            else -> "Cancelé ${removed.size} recordatorios que coincidían."
+        }
+        return AgentResult("reminder_cancel", answer)
+    }
+
+    private fun reminderCancelLast(arguments: Map<String, Any>): AgentResult {
+        val kind = arguments["kind"] as? String
+        val pending = reminders.pending().let { items ->
+            if (kind == null) items else items.filter { it.kind == kind }
+        }
+        if (pending.isEmpty()) {
+            return AgentResult("reminder_cancel_last", "No tienes recordatorios pendientes.")
+        }
+        val last = pending.last()
+        reminders.cancelId(last.id)
+        return AgentResult(
+            "reminder_cancel_last",
+            "Cancelé el último: ${last.kind} de ${last.text}.",
+        )
+    }
+
+    private fun reminderClear(): AgentResult {
+        val removed = reminders.clear()
+        return AgentResult(
+            "reminder_clear",
+            if (removed == 0) "No había recordatorios." else "Borré $removed recordatorios.",
+        )
+    }
+
+    private fun reminderReschedule(arguments: Map<String, Any>, now: Long): AgentResult {
+        val dueAt = (arguments["due_at"] as? Number)?.toLong()
+            ?: return AgentResult("reminder_reschedule", "Dime la nueva hora del recordatorio.")
+        val query = (arguments["query"] as? String).orEmpty().trim()
+        val kind = if (query.isEmpty()) arguments["kind"] as? String else null
+        val matches = reminders.rescheduleMatching(query, dueAt, kind)
+        val whenText = SpanishTime.spokenDateTime(dueAt, now)
+        val answer = when {
+            matches.isEmpty() -> "No encontré ese recordatorio."
+            matches.size == 1 -> "Moví el ${matches[0].kind} de ${matches[0].text} para $whenText."
+            else -> "Moví ${matches.size} recordatorios para $whenText."
+        }
+        val meta = LinkedHashMap<String, String>()
+        meta["due_at"] = dueAt.toString()
+        matches.firstOrNull()?.let {
+            meta["reminder_id"] = it.id.toString()
+            meta["kind"] = it.kind
+        }
+        return AgentResult("reminder_reschedule", answer, meta = meta)
+    }
+
+    private fun calcSum(arguments: Map<String, Any>): AgentResult {
+        @Suppress("UNCHECKED_CAST")
+        val amounts = (arguments["amounts"] as? List<Long>).orEmpty()
+        if (amounts.size < 2) {
+            return AgentResult(
+                "calc_sum",
+                "Dime al menos dos montos. Por ejemplo: cuánto es cinco mil más veinte mil.",
+            )
+        }
+        return AgentResult(
+            "calc_sum",
+            "La suma es ${SpanishNumbers.amountToWords(amounts.sum())}.",
+        )
+    }
+
+    private fun calcPercent(arguments: Map<String, Any>): AgentResult {
+        val rate = (arguments["rate"] as? Number)?.toLong() ?: 0L
+        val base = (arguments["base"] as? Number)?.toLong() ?: 0L
+        val result = (base * rate / 100.0).roundToLong()
+        return AgentResult(
+            "calc_percent",
+            "El $rate por ciento de ${SpanishNumbers.amountToWords(base)} es " +
+                "${SpanishNumbers.amountToWords(result)}.",
+        )
+    }
+
+    private fun calcMath(arguments: Map<String, Any>): AgentResult {
+        val left = (arguments["left"] as? Number)?.toDouble() ?: 0.0
+        val right = (arguments["right"] as? Number)?.toDouble() ?: 0.0
+        val operator = arguments["operator"] as? String ?: "mul"
+        val result = when (operator) {
+            "mul" -> left * right
+            "div" -> if (right != 0.0) left / right else 0.0
+            else -> left - right
+        }.roundToLong()
+        val answer = if (result < 0L) {
+            "El resultado es menos ${SpanishNumbers.amountToWords(-result)}."
+        } else {
+            "El resultado es ${SpanishNumbers.amountToWords(result)}."
+        }
+        return AgentResult("calc_math", answer)
+    }
+
+    private fun calcChange(arguments: Map<String, Any>): AgentResult {
+        val paid = (arguments["paid"] as? Number)?.toLong()
+        val price = (arguments["price"] as? Number)?.toLong()
+        if (paid == null || price == null) {
+            return AgentResult(
+                "calc_change",
+                "Dime con cuánto pagaste y cuánto vale. Por ejemplo: pagué con cincuenta mil y vale treinta y dos mil.",
+            )
+        }
+        val change = paid - price
+        val answer = if (change >= 0L) {
+            "Te devuelven ${SpanishNumbers.amountToWords(change)}."
+        } else {
+            "Faltan ${SpanishNumbers.amountToWords(-change)}."
+        }
+        return AgentResult("calc_change", answer)
+    }
+
+    private fun timeAnswer(arguments: Map<String, Any>, now: Long): AgentResult {
+        val value = SpanishTime.zoned(now)
+        val scope = arguments["scope"] as? String ?: "time"
+        val answer = if (scope == "date") {
+            SpanishTime.dateSentence(value)
+        } else {
+            SpanishTime.timeSentence(value)
+        }
+        val spoken = if (scope == "date") SpanishTime.dateSentence(value) else SpanishTime.timeSentence(value)
+        return AgentResult(
+            "time",
+            answer,
+            meta = mapOf(
+                "tool" to "system_time",
+                "iso" to value.toInstant().toString(),
+                "spoken" to spoken,
+            ),
+        )
+    }
+
+    private fun timeUntil(arguments: Map<String, Any>, now: Long): AgentResult {
+        val dueAt = (arguments["due_at"] as? Number)?.toLong()
+            ?: return AgentResult(
+                "time_until",
+                "Dime para qué hora. Por ejemplo: ¿cuánto falta para las cinco de la tarde?",
+            )
+        return AgentResult("time_until", SpanishTime.untilSentence(dueAt, now))
+    }
+
+    private fun systemStatus(): AgentResult {
+        val visionState = if (vision?.ready == true) "visión lista" else "visión no disponible"
+        val llmState = if (llm?.ready == true) "conversación lista" else "conversación no disponible"
+        val countState = if (ledger.snapshot().counting) "conteo activo" else "conteo detenido"
+        return AgentResult(
+            "system_status",
+            "Estado: $visionState; $llmState; $countState.",
+        )
+    }
+
+    private suspend fun conversation(text: String): AgentResult {
+        val port = llm
+        if (port != null && port.ready) {
+            val answer = try {
+                port.chat(text)?.trim()
+            } catch (_: Exception) {
+                null
+            }
+            if (!answer.isNullOrEmpty()) {
+                return AgentResult("chat", answer)
+            }
+        }
+        return AgentResult("none", FALLBACK_TEXT, status = "fallback")
+    }
+
+    private fun countSummary(update: CountUpdate, detail: Boolean): String {
+        if (update.count == 0) return "Todavía no has contado billetes."
+        val label = if (update.count == 1) "billete" else "billetes"
+        if (update.count == 1) {
+            return "Llevas ${SpanishNumbers.amountToWords(update.total)} en 1 $label."
+        }
+        if (!detail) {
+            return "Llevas ${SpanishNumbers.amountToWords(update.total)} en ${update.count} $label."
+        }
+        val detailText = update.byDenomination.entries
+            .sortedByDescending { it.key }
+            .joinToString(" y ") { (value, count) ->
+                "$count de ${SpanishNumbers.denominationToWords(value, includeCurrency = false)}"
+            }
+        return "Llevas ${SpanishNumbers.amountToWords(update.total)} en ${update.count} $label: " +
+            "$detailText."
+    }
+
+    private fun record(
+        result: AgentResult,
+        text: String,
+        source: String,
+        elapsedMs: Double,
+    ) {
+        val meta = LinkedHashMap<String, String>(result.meta)
+        meta["latency_ms"] = elapsedMs.toString()
+        meta["fallback"] = (result.status == "fallback").toString()
+        try {
+            chats.create(
+                userText = text,
+                answer = result.spoken.ifBlank { result.display },
+                action = result.action,
+                source = source,
+                status = result.status,
+                meta = meta,
+            )
+        } catch (_: Exception) {
+            // A chat history failure must not lose the spoken answer.
+        }
+        try {
+            val data = LinkedHashMap<String, Any?>()
+            data["ms"] = elapsedMs
+            data["action"] = result.action
+            data["source"] = source
+            data["ok"] = result.status == "ok"
+            data["fallback"] = result.status == "fallback"
+            result.meta["denomination"]?.let { data["denomination"] = it }
+            metrics.record("agent", data)
+        } catch (_: Exception) {
+            // Metrics are diagnostic only.
+        }
+    }
+
+    companion object {
+        private val COUNT_KEEP_ACTIONS = setOf("count_start", "count_total", "count_add")
+
+        const val HELP_TEXT: String =
+            "Puedo identificar un billete, contar billetes y llevar el total, anotar gastos, " +
+                "calcular vueltas, poner recordatorios, alarmas y temporizadores, decirte la hora " +
+                "y cuánto falta para una hora. También puedes decir: abre la cámara, activa manos " +
+                "libres, abre los chats, abre las métricas, abre los ajustes, abre la pantalla " +
+                "avanzada o estado del sistema. Prueba: recuérdame mañana a las cuatro y media de " +
+                "la mañana tomar agua."
+
+        const val COMMAND_HINT: String =
+            "Puedo identificar billetes, contar, llevar gastos, calcular, poner recordatorios, " +
+                "alarmas y temporizadores, y decirte la hora. Dime la orden con una hora o un " +
+                "monto, por ejemplo: recuérdame a las cuatro y media tomar agua."
+
+        const val FALLBACK_TEXT: String =
+            "Puedo identificar billetes, contar dinero, calcular vueltas, anotar gastos, poner " +
+                "recordatorios y decirte la hora. Dime una orden corta, por ejemplo: ¿qué hora es? " +
+                "o empieza a contar."
+    }
 }

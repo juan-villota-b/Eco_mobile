@@ -1,0 +1,319 @@
+package com.juanvillota.eco.core
+
+import com.juanvillota.eco.contract.Destination
+import com.juanvillota.eco.contract.LlmPort
+import com.juanvillota.eco.contract.VisionPort
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class AgentEngineTest {
+    private val dirs = mutableListOf<File>()
+
+    private fun newDir(): File = newTempDir().also { dirs += it }
+
+    @After
+    fun tearDown() {
+        dirs.forEach { cleanup(it) }
+    }
+
+    private class Harness(
+        root: File,
+        val now: Long,
+        vision: VisionPort?,
+        llm: LlmPort?,
+    ) {
+        val settings = SettingsStore(File(root, "settings.json"))
+        val metrics = MetricsStore(File(root, "metrics.jsonl"))
+        val chats = ChatStore(File(root, "chats.json"))
+        val ledger = Ledger(File(root, "ledger.json"))
+        val reminders = ReminderStore(File(root, "reminders.json"))
+        val expenses = ExpenseStore(File(root, "expenses.json"))
+        val engine = AgentEngine(
+            settings,
+            metrics,
+            chats,
+            ledger,
+            reminders,
+            expenses,
+            vision,
+            llm,
+        ) { now }
+    }
+
+    private fun harness(
+        vision: VisionPort? = null,
+        llm: LlmPort? = null,
+    ): Harness = Harness(newDir(), localMillis(2026, 12, 8, 10, 0), vision, llm)
+
+    @Test
+    fun answersTimeFromTheDeterministicClock() = runTest {
+        val h = harness()
+        val result = h.engine.handle("¿Qué hora es?")
+        assertEquals("time", result.action)
+        assertTrue(result.spoken.contains("diez"))
+        assertTrue(result.spoken.contains("mañana"))
+    }
+
+    @Test
+    fun answersDateFromTheDeterministicCalendar() = runTest {
+        val h = harness()
+        val result = h.engine.handle("¿Qué día es hoy?")
+        assertEquals("time", result.action)
+        assertTrue(result.spoken.contains("martes"))
+        assertTrue(result.spoken.contains("diciembre"))
+    }
+
+    @Test
+    fun countsBillsStartAddTotalAndStop() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        assertEquals("count_start", h.engine.handle("Empieza a contar").action)
+
+        val added = h.engine.handle("Cuenta este billete")
+        assertEquals("count_add", added.action)
+        assertTrue(added.spoken.contains("veinte mil pesos"))
+        assertEquals(20_000L, h.ledger.snapshot().total)
+
+        val total = h.engine.handle("¿Cuánto llevo?")
+        assertEquals("count_total", total.action)
+        assertTrue(total.spoken.contains("veinte mil pesos"))
+
+        val stopped = h.engine.handle("Termina de contar")
+        assertEquals("count_stop", stopped.action)
+        assertTrue(stopped.spoken.contains("Conteo terminado"))
+    }
+
+    @Test
+    fun manualCountAcceptsTheSameBillTwice() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        h.engine.handle("Empieza a contar")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Cuenta este billete")
+        assertEquals(40_000L, h.ledger.snapshot().total)
+        assertEquals(2, h.ledger.snapshot().count)
+    }
+
+    @Test
+    fun continuesCountingWithShortPhrase() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(10_000)))
+        h.engine.handle("Empieza a contar")
+        val result = h.engine.handle("Sigue contando")
+        assertEquals("count_continue", result.action)
+        assertTrue(result.spoken.contains("Sigo contando"))
+    }
+
+    @Test
+    fun tracksExpensesAndAnswersTotal() = runTest {
+        val h = harness()
+        val added = h.engine.handle("Gasté veinte mil en taxi")
+        assertEquals("expense_add", added.action)
+        assertTrue(added.spoken.contains("Anoté veinte mil pesos en taxi"))
+
+        val total = h.engine.handle("¿Cuánto llevo gastado?")
+        assertEquals("expense_total", total.action)
+        assertTrue(total.spoken.contains("veinte mil pesos"))
+
+        val list = h.engine.handle("¿Qué gastos tengo?")
+        assertEquals("expense_list", list.action)
+        assertTrue(list.spoken.contains("taxi"))
+    }
+
+    @Test
+    fun createsReminderWithAlarmMetadataAndListsIt() = runTest {
+        val h = harness()
+        val created = h.engine.handle("Recuérdame a las 4 y media de la mañana tomar agua")
+        assertEquals("reminder_set", created.action)
+        assertNotNull(created.meta["reminder_id"])
+        assertNotNull(created.meta["due_at"])
+        assertEquals(ReminderStore.KIND_REMINDER, created.meta["kind"])
+        assertTrue(created.spoken.contains("tomar agua"))
+        assertTrue(created.spoken.contains("mañana"))
+
+        val due = SpanishTime.zoned(created.meta.getValue("due_at").toLong())
+        assertEquals(9, due.dayOfMonth)
+        assertEquals(4, due.hour)
+        assertEquals(30, due.minute)
+
+        val list = h.engine.handle("¿Qué recordatorios tengo?")
+        assertEquals("reminder_list", list.action)
+        assertTrue(list.spoken.contains("tomar agua"))
+
+        val cancelled = h.engine.handle("Cancela el recordatorio de tomar agua")
+        assertEquals("reminder_cancel", cancelled.action)
+        assertTrue(h.reminders.pending().isEmpty())
+    }
+
+    @Test
+    fun createsAlarmAndTimerKinds() = runTest {
+        val h = harness()
+        val alarm = h.engine.handle("Pon una alarma a las cinco de la tarde para llamar a mamá")
+        assertEquals("reminder_set", alarm.action)
+        assertEquals(ReminderStore.KIND_ALARM, alarm.meta["kind"])
+        val timer = h.engine.handle("Programa un temporizador de 10 minutos")
+        assertEquals("reminder_set", timer.action)
+        assertEquals(ReminderStore.KIND_TIMER, timer.meta["kind"])
+        assertEquals(2, h.reminders.pending().size)
+    }
+
+    @Test
+    fun computesChangeBetweenFiftyThousandAndThirtyTwoThousand() = runTest {
+        val h = harness()
+        val result = h.engine.handle("Pagué con cincuenta mil y vale treinta y dos mil")
+        assertEquals("calc_change", result.action)
+        assertTrue(result.spoken.contains("dieciocho mil pesos"))
+    }
+
+    @Test
+    fun sumsTwoAmounts() = runTest {
+        val h = harness()
+        val result = h.engine.handle("¿Cuánto es cinco mil más veinte mil?")
+        assertEquals("calc_sum", result.action)
+        assertTrue(result.spoken.contains("veinticinco mil pesos"))
+    }
+
+    @Test
+    fun computesPercentAndMultiplication() = runTest {
+        val h = harness()
+        val percent = h.engine.handle("¿Cuánto es el 10 por ciento de 50 mil?")
+        assertEquals("calc_percent", percent.action)
+        assertTrue(percent.spoken.contains("cinco mil pesos"))
+
+        val product = h.engine.handle("¿Cuánto es veinte mil por tres?")
+        assertEquals("calc_math", product.action)
+        assertTrue(product.spoken.contains("sesenta mil pesos"))
+    }
+
+    @Test
+    fun repeatsTheLastAssistantAnswer() = runTest {
+        val h = harness()
+        val first = h.engine.handle("¿Qué hora es?")
+        val repeated = h.engine.handle("Repite, por favor")
+        assertEquals("repeat_last", repeated.action)
+        assertEquals(first.spoken, repeated.spoken)
+    }
+
+    @Test
+    fun fallsBackWithoutLlmWithoutCrashing() = runTest {
+        val h = harness()
+        val result = h.engine.handle("Cuéntame algo sobre Bogotá")
+        assertEquals("none", result.action)
+        assertEquals("fallback", result.status)
+        assertTrue(result.spoken.contains("billetes"))
+    }
+
+    @Test
+    fun usesLlmOnlyForOpenConversation() = runTest {
+        val llm = FakeLlmPort("Bogotá es la capital de Colombia.")
+        val h = harness(llm = llm)
+        val result = h.engine.handle("Cuéntame algo sobre Bogotá")
+        assertEquals("chat", result.action)
+        assertEquals("Bogotá es la capital de Colombia.", result.spoken)
+        assertEquals(1, llm.calls)
+        val critical = h.engine.handle("¿Qué hora es?")
+        assertEquals("time", critical.action)
+        assertEquals(1, llm.calls)
+    }
+
+    @Test
+    fun explainsMoneyInspectionWithoutVision() = runTest {
+        val h = harness()
+        val result = h.engine.handle("¿Qué billete tengo?")
+        assertEquals("inspect_money", result.action)
+        assertTrue(result.spoken.contains("visión") || result.spoken.contains("cámara"))
+    }
+
+    @Test
+    fun inspectsASingleBillWithConfidence() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        val result = h.engine.handle("¿Qué billete tengo?")
+        assertEquals("inspect_money", result.action)
+        assertTrue(result.spoken.contains("veinte mil pesos"))
+        assertTrue(result.spoken.contains("97 por ciento"))
+        assertEquals("20000", result.meta["denomination"])
+    }
+
+    @Test
+    fun comparesTheExpectedBillDenomination() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        val result = h.engine.handle("¿Este billete es de cincuenta mil?")
+        assertEquals("inspect_money", result.action)
+        assertTrue(result.spoken.contains("No."))
+        assertTrue(result.spoken.contains("cincuenta mil pesos"))
+    }
+
+    @Test
+    fun asksForOneBillAtATimeWhenSeveralAreVisible() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000, 5_000, status = "multiple")))
+        val result = h.engine.handle("¿Qué billetes tengo?")
+        assertEquals("inspect_money", result.action)
+        assertTrue(result.spoken.contains("más de un billete"))
+    }
+
+    @Test
+    fun navigatesThroughDestinations() = runTest {
+        val h = harness()
+        assertEquals(Destination.CHATS, h.engine.handle("Abre los chats").navigate)
+        assertEquals(Destination.METRICS, h.engine.handle("Abre las métricas").navigate)
+        assertEquals(Destination.SETTINGS, h.engine.handle("Abre los ajustes").navigate)
+        assertEquals(Destination.HELP, h.engine.handle("Abre la ayuda").navigate)
+        assertEquals(Destination.ADVANCED, h.engine.handle("Abre la pantalla avanzada").navigate)
+        assertEquals(Destination.NOW, h.engine.handle("Vuelve al inicio").navigate)
+    }
+
+    @Test
+    fun controlsCameraHandsFreeAndAudio() = runTest {
+        val h = harness()
+        assertEquals("camera_start", h.engine.handle("Abre la cámara").action)
+        assertEquals("camera_stop", h.engine.handle("Detén la cámara").action)
+        assertEquals("hands_free_start", h.engine.handle("Activa manos libres").action)
+        assertEquals("hands_free_stop", h.engine.handle("Desactiva manos libres").action)
+        assertEquals("stop_audio", h.engine.handle("Detén el audio").action)
+    }
+
+    @Test
+    fun reportsSystemStatusFromThePorts() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(10_000)), llm = FakeLlmPort(null, ready = false))
+        val result = h.engine.handle("Estado del sistema")
+        assertEquals("system_status", result.action)
+        assertTrue(result.spoken.contains("visión"))
+        assertTrue(result.spoken.contains("conteo"))
+    }
+
+    @Test
+    fun recordsChatsAndMetricsForEachTurn() = runTest {
+        val h = harness()
+        h.engine.handle("¿Qué hora es?")
+        assertEquals(1, h.chats.count())
+        assertTrue(h.chats.lastAssistant().contains("diez"))
+        val agent = h.metrics.section("agent")
+        assertEquals(1, agent.eventCount)
+        assertEquals(1, agent.counts["time"])
+    }
+
+    @Test
+    fun emptyTextReturnsAUsefulPrompt() = runTest {
+        val h = harness()
+        val result = h.engine.handle("   ")
+        assertEquals("none", result.action)
+        assertTrue(result.spoken.isNotBlank())
+        assertEquals(1, h.chats.count())
+    }
+
+    @Test
+    fun undoesAndResetsTheLedgerByVoice() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(10_000)))
+        h.engine.handle("Empieza a contar")
+        h.engine.handle("Cuenta este billete")
+        val undone = h.engine.handle("Deshaz el último")
+        assertEquals("ledger_undo", undone.action)
+        assertEquals(0L, h.ledger.snapshot().total)
+        h.engine.handle("Cuenta este billete")
+        val reset = h.engine.handle("Reinicia el conteo")
+        assertEquals("ledger_reset", reset.action)
+        assertEquals(0L, h.ledger.snapshot().total)
+    }
+}
