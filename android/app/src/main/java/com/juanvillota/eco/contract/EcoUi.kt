@@ -125,6 +125,8 @@ data class UiState(
     val statusDetail: String = "",
     val answer: String = "",
     val transcript: String = "",
+    /** Microphone level 0..1 while listening, 0 otherwise. */
+    val asrLevel: Float = 0f,
     val lastAction: String = "",
     val handsFree: Boolean = false,
     val cameraActive: Boolean = false,

@@ -196,6 +196,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 _state.update {
                     it.copy(
                         transcript = if (asr.lastPartial.isNotBlank()) asr.lastPartial else it.transcript,
+                        asrLevel = if (asr.isListening) asr.level else 0f,
                         metrics = it.metrics.copy(asrReady = asr.isAvailable && !asr.preparing),
                         status = when {
                             asr.isListening -> EcoStatus.LISTENING
