@@ -137,9 +137,13 @@ internal class InferenceEngineImpl private constructor(
                 _state.value = InferenceEngine.State.Initialized
                 Log.i(TAG, "Native library loaded! System info: \n${systemInfo()}")
 
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to load native library", e)
-                throw e
+            } catch (error: Throwable) {
+                Log.e(TAG, "Failed to load native library", error)
+                // Keep the failure in the engine state instead of crashing the
+                // process: unsupported ABIs or a missing .so must not kill the app.
+                _state.value = InferenceEngine.State.Error(
+                    error as? Exception ?: RuntimeException(error)
+                )
             }
         }
     }
