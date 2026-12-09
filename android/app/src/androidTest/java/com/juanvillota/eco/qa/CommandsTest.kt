@@ -36,6 +36,8 @@ class CommandsTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun sendCommand(command: String) {
+        compose.waitForTag("composer_toggle")
+        compose.onNodeWithTag("composer_toggle").performClick()
         compose.waitForTag("command_input")
         compose.onNodeWithTag("command_input").performScrollTo().performClick()
         compose.onNodeWithTag("command_input").performTextInput(command)
