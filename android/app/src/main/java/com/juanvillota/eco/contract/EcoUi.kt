@@ -1,5 +1,7 @@
 package com.juanvillota.eco.contract
 
+import android.graphics.Bitmap
+
 /** High-level state shown by the "Ahora" screen. */
 enum class EcoStatus {
     READY,
@@ -134,6 +136,8 @@ interface EcoActions {
     fun onRepeat()
     fun onTextCommand(text: String)
     fun onCameraToggle()
+    fun onCameraFrame(bitmap: Bitmap)
+    fun onCameraError(message: String)
     fun onSample(sample: String)
     fun onCountStart()
     fun onCountStop()
