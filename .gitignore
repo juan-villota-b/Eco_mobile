@@ -36,3 +36,6 @@ android/app/src/main/assets/llm/*.gguf
 .DS_Store
 .env
 .env.*
+android/**/.cxx/
+android/**/.kotlin/
+android/**/build/

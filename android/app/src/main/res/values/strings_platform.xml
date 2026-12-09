@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_reminders">Recordatorios</string>
+    <string name="notification_reminder_fallback">Recordatorio</string>
+    <string name="notification_alarm_fallback">Alarma</string>
+    <string name="notification_timer_fallback">Temporizador</string>
+</resources>

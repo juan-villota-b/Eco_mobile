@@ -1,50 +1,72 @@
 package com.juanvillota.eco
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.core.content.ContextCompat
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.juanvillota.eco.platform.NotificationHelper
+import com.juanvillota.eco.ui.EcoApp
 import com.juanvillota.eco.ui.EcoTheme
+import com.juanvillota.eco.ui.EcoViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val permissions = registerForActivityResult(
+    private val model: EcoViewModel by viewModels()
+    private var permissionJob: Job? = null
+
+    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    ) {
+        model.onPermissionsChanged()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestRuntimePermissions()
         setContent {
+            val state by model.state.collectAsStateWithLifecycle()
             EcoTheme {
-                Text("Eco Android")
+                EcoApp(state = state, actions = model)
+            }
+            BackHandler(enabled = state.advanced) {
+                model.onCloseAdvanced()
             }
         }
-    }
-
-    private fun requestRuntimePermissions() {
-        val needed = buildList {
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                add(Manifest.permission.CAMERA)
-            }
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                add(Manifest.permission.RECORD_AUDIO)
-            }
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
+        permissionJob = lifecycleScope.launch {
+            model.permissionRequests.collect { permissions ->
+                permissionLauncher.launch(permissions)
             }
         }
-        if (needed.isNotEmpty()) permissions.launch(needed.toTypedArray())
+        openReminderFrom(intent)
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-private fun PreviewApp() {
-    EcoTheme { Text("Eco Android") }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openReminderFrom(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.onResume()
+    }
+
+    override fun onPause() {
+        model.onPause()
+        super.onPause()
+    }
+
+    private fun openReminderFrom(intent: Intent?) {
+        val id = intent?.getIntExtra(NotificationHelper.EXTRA_OPEN_REMINDER, -1) ?: -1
+        if (id >= 0) {
+            model.consumeOpenReminder(id)
+            intent?.removeExtra(NotificationHelper.EXTRA_OPEN_REMINDER)
+        }
+    }
 }
