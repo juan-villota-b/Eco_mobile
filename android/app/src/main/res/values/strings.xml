@@ -1,4 +1,193 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Eco</string>
+    <string name="value_none">—</string>
+
+    <!-- Ahora: estado y respuesta -->
+    <string name="status_ready">Listo</string>
+    <string name="status_listening">Escuchando</string>
+    <string name="status_thinking">Pensando</string>
+    <string name="status_speaking">Hablando</string>
+    <string name="status_counting">Contando</string>
+    <string name="status_error">Error</string>
+    <string name="status_label">Estado: %1$s</string>
+    <string name="now_welcome">Toca el botón grande y dime qué necesitas.</string>
+    <string name="now_transcript_label">Escuché</string>
+
+    <!-- Ahora: acciones principales -->
+    <string name="now_talk">Hablar</string>
+    <string name="now_talk_description">Hablar con Eco. Toca para empezar a escuchar.</string>
+    <string name="now_repeat">Repetir</string>
+    <string name="now_repeat_description">Repetir la última respuesta.</string>
+    <string name="now_stop">Detener</string>
+    <string name="now_stop_description">Detener la escucha o la voz.</string>
+    <string name="now_hands_free">Manos libres</string>
+    <string name="now_hands_free_description">Escucha continua sin tocar el botón.</string>
+    <string name="now_camera">Cámara</string>
+    <string name="now_camera_description">Mostrar u ocultar la vista de la cámara.</string>
+    <string name="state_on">Encendida</string>
+    <string name="state_off">Apagada</string>
+
+    <!-- Ahora: comando escrito -->
+    <string name="now_command_label">Escribe un comando</string>
+    <string name="now_command_placeholder">Por ejemplo: ¿cuánto es 20.000 por 3?</string>
+    <string name="now_send">Enviar</string>
+    <string name="now_send_description">Enviar el comando escrito.</string>
+
+    <!-- Ahora: imágenes de ejemplo -->
+    <string name="now_samples_title">Probar con una imagen</string>
+    <string name="now_samples_body">Imágenes de ejemplo incluidas en la app.</string>
+    <string name="sample_20000">Probar 20.000</string>
+    <string name="sample_20000_description">Probar con la imagen de un billete de veinte mil pesos.</string>
+    <string name="sample_10000">Probar 10.000</string>
+    <string name="sample_10000_description">Probar con la imagen de un billete de diez mil pesos.</string>
+    <string name="sample_two">Probar dos billetes</string>
+    <string name="sample_two_description">Probar con la imagen de dos billetes.</string>
+
+    <!-- Ahora: visión -->
+    <string name="vision_title">Lo que veo</string>
+    <string name="vision_empty">Sin billetes a la vista.</string>
+    <string name="vision_not_ready">Los modelos de visión todavía no están cargados.</string>
+    <string name="vision_timing">Última lectura: %1$d ms · mediana %2$d ms</string>
+    <string name="vision_detection_description">%1$s, %2$d por ciento de confianza. Lectura en %3$d milisegundos.</string>
+    <string name="vision_candidate">Candidato, sin confirmar</string>
+    <string name="vision_candidate_description">Candidato sin confirmar: %1$s, %2$d por ciento de confianza.</string>
+    <string name="vision_percent">%1$d %%</string>
+
+    <!-- Ahora: cámara -->
+    <string name="camera_preview_description">Vista de la cámara. Apunta al billete.</string>
+    <string name="camera_permission_title">Permiso de cámara</string>
+    <string name="camera_permission_body">Eco necesita la cámara para reconocer billetes. Puedes activarla cuando quieras.</string>
+    <string name="camera_permission_button">Permitir cámara</string>
+    <string name="camera_open_error">No se pudo abrir la cámara.</string>
+    <string name="camera_start_error">No se pudo iniciar la cámara.</string>
+
+    <!-- Ahora: permisos -->
+    <string name="permissions_title">Permisos opcionales</string>
+    <string name="permissions_body">Eco funciona sin estos permisos. Cada uno habilita una función y puedes negarlo.</string>
+    <string name="permission_microphone_title">Micrófono</string>
+    <string name="permission_microphone_body">Para escuchar tus órdenes por voz.</string>
+    <string name="permission_microphone_button">Permitir micrófono</string>
+    <string name="permission_camera_title">Cámara</string>
+    <string name="permission_camera_body">Para reconocer billetes.</string>
+    <string name="permission_camera_button">Permitir cámara</string>
+    <string name="permission_notifications_title">Notificaciones</string>
+    <string name="permission_notifications_body">Para avisarte de los recordatorios.</string>
+    <string name="permission_notifications_button">Permitir notificaciones</string>
+
+    <!-- Ahora: conteo -->
+    <string name="count_title">Conteo de billetes</string>
+    <string name="count_total_label">Total</string>
+    <string name="count_add">Agregar</string>
+    <string name="count_add_description">Agregar el último billete reconocido.</string>
+    <string name="count_undo">Deshacer</string>
+    <string name="count_reset">Reiniciar</string>
+    <string name="count_total_button">Total</string>
+    <string name="count_finish">Terminar</string>
+    <string name="count_breakdown_title">Desglose</string>
+    <string name="count_breakdown_item">%1$s × %2$d = %3$s</string>
+    <plurals name="count_bills">
+        <item quantity="one">%d billete</item>
+        <item quantity="other">%d billetes</item>
+    </plurals>
+
+    <!-- Ahora: snackbar -->
+    <string name="snackbar_close">Cerrar</string>
+
+    <!-- Avanzado: general -->
+    <string name="advanced_title">Avanzado</string>
+    <string name="advanced_back">Volver</string>
+    <string name="advanced_back_description">Volver a la pantalla principal.</string>
+
+    <!-- Avanzado: ajustes -->
+    <string name="advanced_settings_title">Ajustes</string>
+    <string name="advanced_threshold_title">Umbral de confianza</string>
+    <string name="advanced_threshold_body">Confianza mínima para confirmar un billete.</string>
+    <string name="advanced_threshold_value">≥ %1$s</string>
+    <string name="advanced_fps_title">Cuadros por segundo de la cámara</string>
+    <string name="advanced_fps_option">%1$d fotogramas por segundo</string>
+    <string name="advanced_announce_title">Anunciar detecciones</string>
+    <string name="advanced_announce_body">Decir en voz alta cada billete reconocido.</string>
+    <string name="advanced_interface_voice_title">Voz de la interfaz</string>
+    <string name="advanced_interface_voice_body">Leer en voz alta los cambios importantes.</string>
+    <string name="advanced_low_power_title">Bajo consumo</string>
+    <string name="advanced_low_power_body">Menos análisis de cámara para ahorrar batería.</string>
+    <string name="advanced_theme_title">Tema</string>
+    <string name="advanced_theme_dark">Oscuro</string>
+    <string name="advanced_theme_light">Claro</string>
+    <string name="advanced_text_scale_title">Tamaño del texto</string>
+    <string name="advanced_text_scale_normal">1,0×</string>
+    <string name="advanced_text_scale_large">1,15×</string>
+    <string name="advanced_text_scale_xlarge">1,3×</string>
+    <string name="advanced_text_scale_option">Escala de texto %1$s</string>
+
+    <!-- Avanzado: métricas -->
+    <string name="advanced_metrics_title">Métricas</string>
+    <string name="metric_vision">Visión</string>
+    <string name="metric_vision_value">%1$d ms · mediana %2$d ms</string>
+    <string name="metric_asr">Voz a texto</string>
+    <string name="metric_tts">Texto a voz</string>
+    <string name="metric_llm">Modelo de lenguaje</string>
+    <string name="metric_ram">Memoria RAM</string>
+    <string name="metric_ram_value">%1$s de %2$s MB</string>
+    <string name="metric_battery">Batería</string>
+    <string name="metric_battery_value">%1$d %% · %2$s °C</string>
+    <string name="metric_battery_percent">%1$d %%</string>
+    <string name="metric_last_action">Última acción</string>
+    <string name="metric_ready">Listo</string>
+    <string name="metric_not_ready">No disponible</string>
+    <string name="metric_unknown">Sin datos</string>
+    <string name="metrics_recent_events_title">Eventos recientes</string>
+    <string name="metrics_no_events">Sin eventos.</string>
+
+    <!-- Avanzado: modelos -->
+    <string name="advanced_models_title">Modelos</string>
+    <string name="model_detector">Detector de billetes</string>
+    <string name="model_classifier">Clasificador de billetes</string>
+    <string name="model_vosk">Voz a texto (Vosk)</string>
+    <string name="model_llm">Modelo de lenguaje</string>
+    <string name="model_ready">Listo</string>
+    <string name="model_missing">Falta</string>
+    <string name="model_size_mb">%1$s MB</string>
+    <string name="model_size_kb">%1$s KB</string>
+    <string name="model_tokens_per_second">%1$s t/s</string>
+    <string name="model_path">Ruta</string>
+    <string name="llm_status_not_installed">No instalado</string>
+    <string name="llm_status_loading">Cargando</string>
+    <string name="llm_status_ready">Listo</string>
+    <string name="llm_status_generating">Generando</string>
+    <string name="llm_status_unavailable">No disponible</string>
+    <string name="llm_status_error">Error</string>
+    <string name="llm_download">Descargar 350M</string>
+    <string name="llm_cancel_download">Cancelar</string>
+    <string name="llm_load">Cargar</string>
+    <string name="llm_unload">Liberar memoria</string>
+    <string name="llm_delete">Borrar</string>
+    <string name="llm_progress">Descargando: %1$d %%</string>
+
+    <!-- Avanzado: recordatorios -->
+    <string name="advanced_reminders_title">Recordatorios pendientes</string>
+    <string name="reminders_empty">No hay recordatorios.</string>
+    <string name="reminder_cancel">Cancelar</string>
+    <string name="reminder_cancel_description">Cancelar el recordatorio %1$s.</string>
+    <string name="reminder_due">Para %1$s</string>
+    <string name="reminders_clear_all">Borrar todos</string>
+
+    <!-- Avanzado: historial -->
+    <string name="advanced_history_title">Historial</string>
+    <string name="history_empty">Todavía no hay conversaciones.</string>
+
+    <!-- Avanzado: diagnóstico -->
+    <string name="advanced_diagnostics_title">Diagnóstico</string>
+    <string name="diagnostics_self_test">Autodiagnóstico</string>
+    <string name="diagnostics_export">Exportar diagnóstico</string>
+    <string name="diagnostics_export_description">Exportar un archivo con el estado del sistema.</string>
+    <string name="diagnostics_empty">Sin resultados todavía.</string>
+
+    <!-- Avanzado: acerca de -->
+    <string name="advanced_about_title">Acerca de</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_privacy">Todo el procesamiento ocurre en este teléfono. Eco no envía imágenes, audio ni texto a internet.</string>
+    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y las respuestas usan LFM2.5-350M local. El dinero, la hora y el conteo son determinísticos.</string>
+    <string name="about_models">Modelos: LFM2.5-350M, Vosk español, detector y clasificador de billetes.</string>
 </resources>
