@@ -14,17 +14,16 @@ import com.juanvillota.eco.R
 /** Notification channels and reminder notifications. */
 object NotificationHelper {
     const val CHANNEL_REMINDERS = "reminders"
-    private const val CHANNEL_NAME = "Recordatorios"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_REMINDERS,
-            CHANNEL_NAME,
+            context.getString(R.string.notification_channel_reminders),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Recordatorios, alarmas y temporizadores de Eco"
+            description = context.getString(R.string.notification_channel_reminders)
             enableVibration(true)
         }
         manager.createNotificationChannel(channel)
@@ -40,11 +39,13 @@ object NotificationHelper {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = when (kind) {
-            "alarma" -> "Alarma"
-            "temporizador" -> "Temporizador"
-            else -> "Recordatorio"
-        }
+        val title = context.getString(
+            when (kind) {
+                "alarma" -> R.string.notification_alarm_fallback
+                "temporizador" -> R.string.notification_timer_fallback
+                else -> R.string.notification_reminder_fallback
+            }
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(title)

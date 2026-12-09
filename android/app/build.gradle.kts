@@ -60,7 +60,9 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
         jniLibs {
-            useLegacyPackaging = false
+            // llama.cpp loads its CPU backend dynamically from nativeLibraryDir,
+            // so the native libraries must be extracted on install.
+            useLegacyPackaging = true
         }
     }
 

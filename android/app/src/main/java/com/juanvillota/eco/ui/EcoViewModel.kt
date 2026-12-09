@@ -84,17 +84,27 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     private val diagnostics = DiagnosticsExporter(appContext)
 
     private var foreground = false
+    @Volatile
     private var lastFrameAt = 0L
+
+    @Volatile
     private var frameBusy = false
     private var lastAnnouncedDenomination: Int? = null
     private var lastAnnounceAt = 0L
     private var announcementStreak = 0
     private var wasSpeaking = false
     private var listeningJob: Job? = null
+    private var pendingTalk = false
+    private var pendingCamera = false
 
     private val reminderReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != ReminderReceiver.ACTION_DUE) return
+            val id = intent.getIntExtra(ReminderReceiver.EXTRA_ID, -1)
+            if (id >= 0) {
+                scheduler.cancel(id)
+                container.reminders.cancelId(id)
+            }
             val text = intent.getStringExtra(ReminderReceiver.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) {
                 _state.update {
@@ -252,6 +262,15 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     fun onPermissionsChanged() {
         refreshPermissions()
+        if (pendingTalk && hasMicrophone()) {
+            pendingTalk = false
+            startListening()
+            return
+        }
+        if (pendingCamera && hasCamera()) {
+            pendingCamera = false
+            _state.update { it.copy(cameraActive = true) }
+        }
         if (_state.value.handsFree && hasMicrophone() && !container.asr.asrState.value.isListening) {
             startListening()
         }
@@ -269,6 +288,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     override fun onTalk() {
         if (!hasMicrophone()) {
+            pendingTalk = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
         }
@@ -328,6 +348,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             return
         }
         if (!hasCamera()) {
+            pendingCamera = true
             requestPermissions(arrayOf(Manifest.permission.CAMERA))
         } else {
             _state.update { it.copy(cameraActive = true) }
@@ -416,7 +437,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onCountStart() {
         val update = container.ledger.start()
         _state.update { it.copy(count = update.toUi(), cameraActive = hasCamera()) }
-        if (!hasCamera()) requestPermissions(arrayOf(Manifest.permission.CAMERA))
+        if (!hasCamera()) {
+            pendingCamera = true
+            requestPermissions(arrayOf(Manifest.permission.CAMERA))
+        }
         speak("Conteo iniciado. Muéstrame un billete y lo cuento.")
     }
 
