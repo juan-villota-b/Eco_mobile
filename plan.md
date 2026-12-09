@@ -1,7 +1,7 @@
 # Plan — Acompaña Android
 
 **Proyecto:** `/home/juan-david/Documentos/Semestre_VIII/Vision_mobile`  
-**Estado:** herramientas instaladas, esqueleto Android movido y orquestación definida.  
+**Estado:** herramientas instaladas, esqueleto Android movido, commit base `e8d2bf1` y cuatro worktrees creados.  
 **Alcance de esta etapa:** planificación, tooling y preparación. La app todavía no
 está implementada; el esqueleto actual no compila porque faltan las clases de
 core/UI/ML que se repartirán entre los subagentes.
@@ -195,8 +195,8 @@ y QA.
 
 ### Reglas
 
-1. El orquestador crea los worktrees desde `main` y los registra en
-   `.slim/worktrees.json`.
+1. Los worktrees ya existen en `.slim/worktrees/` con ramas `omos/*`; el
+   orquestador los reutiliza y mantiene `.slim/worktrees.json`.
 2. Cada subagente recibe la ruta absoluta de su worktree y no sale de ahí.
 3. Archivos compartidos (`AppContainer.kt`, `MainActivity.kt`,
    `build.gradle.kts`, `settings.gradle.kts`) los integra solo el orquestador.
@@ -234,6 +234,8 @@ Contratos base (orquestador)
 - AVD `acompana`.
 - `opencode.jsonc` y agentes.
 - `scripts/fetch_deps.sh`.
+- Commit base `e8d2bf1`.
+- Worktrees `android-core`, `android-ui`, `android-ml` y `android-qa` creados.
 
 **Pendiente:** ejecutar `scripts/fetch_deps.sh` para traer llama.cpp y modelos.
 
@@ -393,8 +395,7 @@ adb exec-out screencap -p > /tmp/opencode/acompana.png
 
 1. Ejecutar `scripts/fetch_deps.sh`.
 2. Completar el esqueleto para que `assembleDebug` funcione.
-3. Crear el commit base y los worktrees de los cuatro lanes.
-4. Lanzar `android-core` y `android-ml` en paralelo.
+3. Lanzar `android-core` y `android-ml` en paralelo sobre los worktrees ya creados.
 5. Lanzar `android-ui` con mocks cuando los contratos estén estables.
 6. Integrar core + ml + ui en `main`.
 7. Lanzar `android-qa` sobre el estado integrado.
