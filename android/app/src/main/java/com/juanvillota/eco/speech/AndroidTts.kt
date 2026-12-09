@@ -91,6 +91,7 @@ class AndroidTts(private val context: Context) : TtsEngine {
             Locale("es", "CO"),
             Locale("es", "MX"),
             Locale("es", "ES"),
+            Locale("es"),
             Locale.getDefault(),
         )
         var chosen: Locale? = null
