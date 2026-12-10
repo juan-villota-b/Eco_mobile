@@ -29,6 +29,7 @@ data class VisionUi(
 data class LlmUi(
     val state: LlmState = LlmState(),
     val download: DownloadState = DownloadState(),
+    val selectedId: String = "1.2b",
 )
 
 data class CountUi(
@@ -197,6 +198,7 @@ interface EcoActions {
     fun onLoadLlm()
     fun onUnloadLlm()
     fun onDeleteLlm()
+    fun onSelectLlmModel(id: String)
     fun onSelfTest()
     fun onExportDiagnostics()
     fun onClearReminders()

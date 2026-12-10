@@ -56,6 +56,7 @@ internal object PreviewEcoActions : EcoActions {
     override fun onLoadLlm() = Unit
     override fun onUnloadLlm() = Unit
     override fun onDeleteLlm() = Unit
+    override fun onSelectLlmModel(id: String) = Unit
     override fun onSelfTest() = Unit
     override fun onExportDiagnostics() = Unit
     override fun onClearReminders() = Unit

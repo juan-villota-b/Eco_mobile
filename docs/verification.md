@@ -642,8 +642,8 @@ soltar vuelve a `Listo`. La transcripción con voz real se valida en el teléfon
 
 | APK | Tamaño | SHA-256 |
 |---|---:|---|
-| `dist/eco-0.0.1-debug.apk` | 180.866.654 B | `573343d3aa2386beb160153ca40db318b406274d0269767a65aff97bdd8f4dc3` |
-| `dist/eco-0.0.1-release.apk` | 163.305.859 B | `86b8509686388395e34d9c9ac4d84801bad29d35bf2add569e99920722351177` |
+| `dist/eco-0.0.1-debug.apk` | 180.867.134 B | `ed7b38c3903b8c1361e31f8de359ca8dc977e9456e9392950f502a2b2e3cf86f` |
+| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `7c71055439d94af824476cce0dfb2a42c4be7ba094d21c12776b0c94b9c4b593` |
 
 El release usa la debug key local para sideload; para GitHub/distribución hay
 que firmarlo con una keystore propia.
@@ -697,3 +697,44 @@ cargado:
 - 41 tests instrumentados (16 UI/integración + 25 conversación), 0 fallos.
 - Lint 0 errores.
 - APK final 0.0.1 instalado y abierto sin crash; botón Ajustes verificado.
+
+
+## Selector 350M / 1.2B y gestor de modelos (2026-12-09 final)
+
+El gestor ahora permite elegir explícitamente entre dos checkpoints, cada uno
+con su descarga, verificación, carga, liberación y borrado:
+
+| Opción | Archivo | Bytes | Uso |
+|---|---|---:|---|
+| 350M · rápido | `LFM2.5-350M-Q4_0.gguf` | 219.309.792 | Comandos locales instantáneos; conversación con el modelo |
+| 1.2B · más capaz | `LFM2.5-1.2B-Instruct-Q4_0.gguf` | 695.751.488 | El LLM elige skills/tools con gramática GBNF |
+
+En **Avanzado → Modelos** hay dos botones de selección y un solo juego de
+acciones **Descargar modelo / Cancelar / Cargar / Liberar memoria / Borrar**.
+El estado, la ruta y el progreso corresponden al modelo seleccionado.
+
+### Comportamiento por modelo
+
+- **350M seleccionado y cargado**: comandos locales inmediatos (hora,
+  recordatorios, calculadora, billetera, cámara) y el LLM solo para charla. Es
+  el perfil rápido; así se evita la latencia de tool-calling del 1.2B.
+- **1.2B seleccionado y cargado**: todo texto pasa al LLM, que elige skill y
+  tool mediante gramática. Verificado `¿Qué hora es?` → `tool · time_now`.
+- **Ningún modelo cargado**: la app usa el modo offline de emergencia para
+  comandos críticos y una pregunta abierta dice claramente que falta cargar el
+  modelo. Ya no aparece el texto “Puedo identificar billetes…”.
+
+### Verificación del gestor
+
+- Descarga real del 350M desde Hugging Face: 219.309.792 bytes, SHA-256
+  verificado, archivo publicado en `files/models`.
+- Carga del 350M y respuesta `¿Qué hora es?` → `tool · system_time` inmediata.
+- El 1.2B ya estaba descargado; se cargó y eligió `time_now` con gramática.
+- Borrar libera solo el archivo seleccionado; no borra el otro checkpoint.
+
+### APK final
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `dist/eco-0.0.1-debug.apk` | 180.867.134 B | `ed7b38c3903b8c1361e31f8de359ca8dc977e9456e9392950f502a2b2e3cf86f` |
+| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `7c71055439d94af824476cce0dfb2a42c4be7ba094d21c12776b0c94b9c4b593` |

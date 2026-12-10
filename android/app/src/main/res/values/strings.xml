@@ -219,6 +219,7 @@
     <string name="model_classifier">Clasificador de billetes</string>
     <string name="model_vosk">Voz a texto (Vosk)</string>
     <string name="model_llm">Modelo de lenguaje</string>
+    <string name="llm_mode_hint">350M responde comandos locales al instante. 1.2B deja que el LLM elija skills y tools.</string>
     <string name="model_ready">Listo</string>
     <string name="model_missing">Falta</string>
     <string name="model_size_mb">%1$s MB</string>
@@ -231,7 +232,7 @@
     <string name="llm_status_generating">Generando</string>
     <string name="llm_status_unavailable">No disponible</string>
     <string name="llm_status_error">Error</string>
-    <string name="llm_download">Descargar 1.2B</string>
+    <string name="llm_download">Descargar modelo</string>
     <string name="llm_cancel_download">Cancelar</string>
     <string name="llm_load">Cargar</string>
     <string name="llm_unload">Liberar memoria</string>

@@ -60,6 +60,22 @@ No leas texto de imágenes ni describas la cámara; no hay OCR.
  */
 class LlmManager(private val context: Context) : LlmPort {
 
+    @Volatile
+    private var selected: LlmModelOption = LlmModels.instruct12b
+
+    fun selectedModel(): LlmModelOption = selected
+
+    /** Switches the model shown by the UI; unloads a different loaded model. */
+    fun selectModel(option: LlmModelOption) {
+        if (selected.id == option.id) return
+        selected = option
+        if (state.value.modelName != option.fileName && state.value.isReady) {
+            unload()
+        } else {
+            refreshState()
+        }
+    }
+
     override val supportsTools: Boolean
         get() = state.value.modelName.contains("1.2B", ignoreCase = true)
 
@@ -105,11 +121,13 @@ class LlmManager(private val context: Context) : LlmPort {
 
     /** Reads `filesDir/models` and updates [llmState] without loading anything. */
     fun refreshState() {
-        val installed = findInstalledModel()
+        val model = selected
+        val installed = findInstalledModel(model)
         val current = state.value
         if (installed == null) {
             state.value = current.copy(
                 status = LlmStatus.NOT_INSTALLED,
+                modelName = model.fileName,
                 modelPath = "",
                 sizeBytes = 0L,
                 message = "No hay modelo descargado.",
@@ -117,14 +135,14 @@ class LlmManager(private val context: Context) : LlmPort {
             return
         }
         val engineState = engineRef.get()?.state?.value
-        val status = when (engineState) {
-            is InferenceEngine.State.ModelReady,
-            is InferenceEngine.State.Generating,
-            is InferenceEngine.State.ProcessingUserPrompt,
-            is InferenceEngine.State.ProcessingSystemPrompt,
-            is InferenceEngine.State.Benchmarking,
-            -> LlmStatus.READY
-            is InferenceEngine.State.Error -> LlmStatus.ERROR
+        val status = when {
+            current.modelName != installed.name -> LlmStatus.UNAVAILABLE
+            engineState is InferenceEngine.State.ModelReady ||
+                engineState is InferenceEngine.State.Generating ||
+                engineState is InferenceEngine.State.ProcessingUserPrompt ||
+                engineState is InferenceEngine.State.ProcessingSystemPrompt ||
+                engineState is InferenceEngine.State.Benchmarking -> LlmStatus.READY
+            engineState is InferenceEngine.State.Error -> LlmStatus.ERROR
             else -> LlmStatus.UNAVAILABLE
         }
         state.value = current.copy(
@@ -217,10 +235,11 @@ class LlmManager(private val context: Context) : LlmPort {
         scope.launch {
             runCatching { engine.cleanUp() }
                 .onFailure { Log.w(TAG, "cleanUp falló al liberar el modelo", it) }
-            val installed = findInstalledModel()
+            val model = selected
+            val installed = findInstalledModel(model)
             state.value = state.value.copy(
                 status = if (installed == null) LlmStatus.NOT_INSTALLED else LlmStatus.UNAVAILABLE,
-                modelName = installed?.name ?: DEFAULT_MODEL_NAME,
+                modelName = installed?.name ?: model.fileName,
                 modelPath = installed?.absolutePath ?: "",
                 sizeBytes = installed?.length() ?: 0L,
                 message = if (installed == null) "No hay modelo descargado." else "Modelo disponible sin cargar.",
@@ -229,53 +248,61 @@ class LlmManager(private val context: Context) : LlmPort {
         }
     }
 
-    /** Deletes every downloaded GGUF (and partial download). Returns true when something was removed. */
-    fun deleteModel(): Boolean {
-        unload()
-        val directory = modelsDirectory()
-        val files = directory.listFiles { file -> file.isFile && (file.extension == "gguf" || file.name.endsWith(".gguf.part")) }
-            ?: emptyArray()
-        var removed = false
-        for (file in files) {
-            if (file.delete()) removed = true
+    /** Deletes the selected downloaded GGUF and its partial file. */
+    fun deleteModel(option: LlmModelOption = selected): Boolean {
+        if (state.value.modelName == option.fileName && state.value.isReady) {
+            unload()
         }
-        state.value = LlmState(
-            status = LlmStatus.NOT_INSTALLED,
-            modelName = DEFAULT_MODEL_NAME,
-            message = if (removed) "Modelo borrado." else "No había modelo que borrar.",
-        )
+        val target = modelFile(option)
+        val part = File(target.parentFile, "${target.name}.part")
+        val removed = listOf(target, part).any { it.isFile && it.delete() }
+        if (selected.id == option.id) {
+            state.value = LlmState(
+                status = LlmStatus.NOT_INSTALLED,
+                modelName = option.fileName,
+                message = if (removed) "Modelo borrado." else "No había modelo que borrar.",
+            )
+        }
         return removed
     }
 
-    fun modelFile(): File = File(modelsDirectory(), DEFAULT_MODEL_NAME)
+    fun modelFile(option: LlmModelOption = selected): File =
+        File(modelsDirectory(), option.fileName)
 
-    fun modelPath(): String = (findInstalledModel() ?: modelFile()).absolutePath
+    fun modelPath(option: LlmModelOption = selected): String =
+        (findInstalledModel(option) ?: modelFile(option)).absolutePath
 
-    /** Installed 1.2B model, exact first and then any LFM2.5 1.2B GGUF. */
-    fun findInstalledModel(): File? {
+    /** Installed file for [option], exact name first and then a compatible 1.2B variant. */
+    fun findInstalledModel(option: LlmModelOption = selected): File? {
         val directory = modelsDirectory()
         val files = directory.listFiles { file -> file.isFile && file.extension == "gguf" } ?: return null
-        files.firstOrNull { it.name == DEFAULT_MODEL_NAME }?.let { return it }
-        return files.firstOrNull {
-            it.name.contains("1.2B", ignoreCase = true) &&
-                it.name.contains("LFM2.5", ignoreCase = true)
+        files.firstOrNull { it.name == option.fileName }?.let { return it }
+        if (option.id == LlmModels.instruct12b.id) {
+            return files.firstOrNull {
+                it.name.contains("1.2B", ignoreCase = true) &&
+                    it.name.contains("LFM2.5", ignoreCase = true)
+            }
         }
+        return null
     }
 
     /**
-     * Downloads the 1.2B model with HTTP range resume into a `.part` file,
+     * Downloads the selected model with HTTP range resume into a `.part` file,
      * reports progress through [download] and only publishes the file after a
      * SHA-256 match. Never runs automatically.
      */
-    suspend fun downloadModel(url: String = DEFAULT_URL): Boolean {
+    suspend fun downloadModel(
+        option: LlmModelOption = selected,
+        url: String = option.url,
+    ): Boolean {
         if (!downloadMutex.tryLock()) return false
         try {
-            val target = modelFile()
-            if (target.isFile && target.length() == MODEL_BYTES) {
+            val target = modelFile(option)
+            if (target.isFile && target.length() == option.bytes) {
                 downloadState.value = DownloadState(
                     active = false,
-                    bytes = MODEL_BYTES,
-                    total = MODEL_BYTES,
+                    bytes = option.bytes,
+                    total = option.bytes,
                     message = "El modelo ya está descargado.",
                 )
                 refreshState()
@@ -288,10 +315,12 @@ class LlmManager(private val context: Context) : LlmPort {
             downloadState.value = DownloadState(
                 active = true,
                 bytes = if (part.isFile) part.length() else 0L,
-                total = MODEL_BYTES,
-                message = "Descargando modelo…",
+                total = option.bytes,
+                message = "Descargando ${option.label}…",
             )
-            val result = withContext(Dispatchers.IO) { runDownload(url, target, part) }
+            val result = withContext(Dispatchers.IO) {
+                runDownload(url, target, part, option.bytes, option.sha256)
+            }
             if (result) {
                 state.value = state.value.copy(
                     status = if (state.value.isReady) state.value.status else LlmStatus.UNAVAILABLE,
@@ -443,7 +472,7 @@ class LlmManager(private val context: Context) : LlmPort {
             )
             is InferenceEngine.State.Initialized -> current.copy(
                 status = if (installed == null) LlmStatus.NOT_INSTALLED else LlmStatus.UNAVAILABLE,
-                modelName = installed?.name ?: DEFAULT_MODEL_NAME,
+                modelName = installed?.name ?: selected.fileName,
                 modelPath = installed?.absolutePath ?: "",
                 sizeBytes = installed?.length() ?: 0L,
                 message = if (installed == null) "No hay modelo descargado." else "Modelo disponible sin cargar.",
@@ -483,7 +512,7 @@ class LlmManager(private val context: Context) : LlmPort {
         state.value = mapped
     }
 
-    private fun runDownload(url: String, target: File, part: File): Boolean {
+    private fun runDownload(url: String, target: File, part: File, bytes: Long, sha: String): Boolean {
         val existing = if (part.isFile) part.length() else 0L
         val builder = Request.Builder()
             .url(url)
@@ -494,14 +523,14 @@ class LlmManager(private val context: Context) : LlmPort {
         downloadCall.set(call)
         return try {
             call.execute().use { response ->
-                if (response.code == 416 && existing >= MODEL_BYTES) {
-                    return validateAndPublish(part, target)
+                if (response.code == 416 && existing >= bytes) {
+                    return validateAndPublish(part, target, bytes, sha)
                 }
                 if (!response.isSuccessful) {
                     downloadState.value = DownloadState(
                         active = false,
                         bytes = existing,
-                        total = MODEL_BYTES,
+                        total = bytes,
                         message = "El servidor respondió ${response.code}.",
                         error = true,
                     )
@@ -528,8 +557,8 @@ class LlmManager(private val context: Context) : LlmPort {
                                 lastReportAt = now
                                 downloadState.value = DownloadState(
                                     active = true,
-                                    bytes = written.coerceAtMost(MODEL_BYTES),
-                                    total = MODEL_BYTES,
+                                    bytes = written.coerceAtMost(bytes),
+                                    total = bytes,
                                     message = "Descargando modelo…",
                                 )
                             }
@@ -538,13 +567,13 @@ class LlmManager(private val context: Context) : LlmPort {
                         output.fd.sync()
                     }
                 }
-                validateAndPublish(part, target)
+                validateAndPublish(part, target, bytes, sha)
             }
         } catch (cancelled: DownloadCancelled) {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = if (part.isFile) part.length() else 0L,
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "Descarga cancelada.",
             )
             false
@@ -553,7 +582,7 @@ class LlmManager(private val context: Context) : LlmPort {
                 downloadState.value = DownloadState(
                     active = false,
                     bytes = if (part.isFile) part.length() else 0L,
-                    total = MODEL_BYTES,
+                    total = bytes,
                     message = "Descarga cancelada.",
                 )
             } else {
@@ -561,7 +590,7 @@ class LlmManager(private val context: Context) : LlmPort {
                 downloadState.value = DownloadState(
                     active = false,
                     bytes = if (part.isFile) part.length() else 0L,
-                    total = MODEL_BYTES,
+                    total = bytes,
                     message = "Error de descarga: ${cancelled.message ?: "sin conexión"}",
                     error = true,
                 )
@@ -572,7 +601,7 @@ class LlmManager(private val context: Context) : LlmPort {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = if (part.isFile) part.length() else 0L,
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "Error de descarga: ${error.message ?: "error desconocido"}",
                 error = true,
             )
@@ -582,13 +611,13 @@ class LlmManager(private val context: Context) : LlmPort {
         }
     }
 
-    private fun validateAndPublish(part: File, target: File): Boolean {
-        if (!part.isFile || part.length() != MODEL_BYTES) {
+    private fun validateAndPublish(part: File, target: File, bytes: Long, sha: String): Boolean {
+        if (!part.isFile || part.length() != bytes) {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = if (part.isFile) part.length() else 0L,
-                total = MODEL_BYTES,
-                message = "Descarga incompleta: ${part.length()} de $MODEL_BYTES bytes.",
+                total = bytes,
+                message = "Descarga incompleta: ${part.length()} de $bytes bytes.",
                 error = true,
             )
             return false
@@ -600,18 +629,18 @@ class LlmManager(private val context: Context) : LlmPort {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = part.length(),
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "No se pudo verificar el archivo descargado.",
                 error = true,
             )
             return false
         }
-        if (!digest.equals(EXPECTED_SHA256, ignoreCase = true)) {
+        if (!digest.equals(sha, ignoreCase = true)) {
             part.delete()
             downloadState.value = DownloadState(
                 active = false,
                 bytes = 0L,
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "El SHA-256 no coincide; el archivo se borró. Reintenta la descarga.",
                 error = true,
             )
@@ -621,7 +650,7 @@ class LlmManager(private val context: Context) : LlmPort {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = part.length(),
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "No se pudo reemplazar el modelo anterior.",
                 error = true,
             )
@@ -631,7 +660,7 @@ class LlmManager(private val context: Context) : LlmPort {
             downloadState.value = DownloadState(
                 active = false,
                 bytes = part.length(),
-                total = MODEL_BYTES,
+                total = bytes,
                 message = "No se pudo mover el modelo descargado.",
                 error = true,
             )
@@ -640,7 +669,7 @@ class LlmManager(private val context: Context) : LlmPort {
         downloadState.value = DownloadState(
             active = false,
             bytes = target.length(),
-            total = MODEL_BYTES,
+            total = bytes,
             message = "Modelo descargado y verificado.",
         )
         return true
@@ -690,16 +719,6 @@ class LlmManager(private val context: Context) : LlmPort {
     private class DownloadCancelled : Exception()
 
     companion object {
-        const val DEFAULT_MODEL_NAME = "LFM2.5-1.2B-Instruct-Q4_0.gguf"
-        const val DEFAULT_URL =
-            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_0.gguf"
-
-        /** Exact size of `LFM2.5-1.2B-Instruct-Q4_0.gguf` in bytes. */
-        const val MODEL_BYTES = 695_751_488L
-
-        /** SHA-256 of the verified `LFM2.5-1.2B-Instruct-Q4_0.gguf`. */
-        const val EXPECTED_SHA256 = "2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f"
-
         private const val USER_AGENT = "EcoAndroid/0.1"
         private const val ENGINE_INIT_TIMEOUT_MS = 20_000L
         private const val ENGINE_INIT_RETRY_MS = 150L

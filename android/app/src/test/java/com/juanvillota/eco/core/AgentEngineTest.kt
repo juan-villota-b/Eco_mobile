@@ -283,7 +283,7 @@ class AgentEngineTest {
 
     @Test
     fun readyLlmOwnsTheIntentEvenForTimeQuestions() = runTest {
-        val llm = FakeLlmPort("No tengo reloj, pero puedo intentarlo.")
+        val llm = FakeLlmPort("No tengo reloj, pero puedo intentarlo.", supportsTools = true)
         val h = harness(llm = llm)
         val result = h.engine.handle("¿Qué hora es?")
         assertEquals("chat", result.action)

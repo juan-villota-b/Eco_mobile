@@ -93,6 +93,11 @@ class AgentEngine(
             // still work deterministically; open conversation says what is missing.
             return deterministicDispatch(text, source, now)
         }
+        if (!port.supportsTools) {
+            // The 350M speed profile keeps local commands and uses the model
+            // only for open conversation; it is not asked to select tools.
+            return deterministicDispatch(text, source, now)
+        }
         if (port.supportsTools) {
             val attempt = runCatching { agenticAttempt(port, text, now) }
                 .getOrElse { AgentAttempt.None }

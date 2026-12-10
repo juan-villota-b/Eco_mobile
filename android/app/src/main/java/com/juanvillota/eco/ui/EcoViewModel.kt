@@ -39,6 +39,7 @@ import com.juanvillota.eco.contract.UiState
 import com.juanvillota.eco.contract.VisionResult
 import com.juanvillota.eco.contract.VisionUi
 import com.juanvillota.eco.contract.denominationToWords
+import com.juanvillota.eco.llm.LlmModels
 import com.juanvillota.eco.platform.DiagnosticsExporter
 import com.juanvillota.eco.platform.NotificationHelper
 import com.juanvillota.eco.platform.ReminderReceiver
@@ -639,16 +640,24 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onDownloadLlm() {
         viewModelScope.launch {
             if (_state.value.llm.download.active) return@launch
-            _state.update { it.copy(snackbar = "Descargando LFM2.5-1.2B…") }
-            val ok = withContext(Dispatchers.IO) { container.llm.downloadModel() }
+            val option = container.llm.selectedModel()
+            _state.update { it.copy(snackbar = "Descargando ${option.label}…") }
+            val ok = withContext(Dispatchers.IO) { container.llm.downloadModel(option) }
             refreshModels()
             _state.update {
                 it.copy(
-                    snackbar = if (ok) "Modelo 1.2B descargado y verificado."
+                    snackbar = if (ok) "${option.label} descargado y verificado."
                     else "No se pudo descargar el modelo. Revisa la conexión.",
                 )
             }
         }
+    }
+
+    override fun onSelectLlmModel(id: String) {
+        val option = LlmModels.byId(id) ?: return
+        container.llm.selectModel(option)
+        _state.update { it.copy(llm = it.llm.copy(selectedId = option.id)) }
+        refreshModels()
     }
 
     override fun onCancelDownload() {
@@ -658,9 +667,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     override fun onLoadLlm() {
         viewModelScope.launch {
-            val file = container.llm.findInstalledModel()
+            val option = container.llm.selectedModel()
+            val file = container.llm.findInstalledModel(option)
             if (file == null) {
-                _state.update { it.copy(snackbar = "Primero descarga el modelo 1.2B.") }
+                _state.update { it.copy(snackbar = "Primero descarga ${option.label}.") }
                 return@launch
             }
             _state.update { it.copy(status = EcoStatus.THINKING, statusDetail = "Cargando modelo") }
@@ -688,7 +698,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onDeleteLlm() {
         viewModelScope.launch(Dispatchers.IO) {
             if (container.llm.ready) container.llm.unload()
-            val deleted = container.llm.deleteModel()
+            val deleted = container.llm.deleteModel(container.llm.selectedModel())
             refreshModels()
             _state.update {
                 it.copy(snackbar = if (deleted) "Modelo eliminado." else "No había modelo instalado.")
@@ -1176,8 +1186,9 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     private fun refreshModels() {
+        val selected = container.llm.selectedModel()
         val llm = container.llm.llmState.value
-        val file = container.llm.findInstalledModel()
+        val file = container.llm.findInstalledModel(selected)
         _state.update {
             it.copy(
                 llm = it.llm.copy(state = llm),
@@ -1202,10 +1213,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     ),
                     llm = LlmUi(
                         state = llm.copy(
-                            modelPath = file?.absolutePath ?: llm.modelPath,
-                            sizeBytes = file?.length() ?: llm.sizeBytes,
+                            modelName = file?.name ?: selected.fileName,
+                            modelPath = file?.absolutePath ?: "",
+                            sizeBytes = file?.length() ?: 0L,
                         ),
                         download = container.llm.download.value,
+                        selectedId = selected.id,
                     ),
                 ),
             )

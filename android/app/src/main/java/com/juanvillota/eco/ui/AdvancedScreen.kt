@@ -61,6 +61,7 @@ import com.juanvillota.eco.contract.ReminderUi
 import com.juanvillota.eco.contract.UiState
 import com.juanvillota.eco.core.AgentToolCatalog
 import com.juanvillota.eco.core.ToolSpec
+import com.juanvillota.eco.llm.LlmModels
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -403,6 +404,26 @@ private fun ModelsSection(
         Text(
             text = stringResource(R.string.model_llm),
             style = MaterialTheme.typography.titleMedium,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LlmModels.all.forEach { option ->
+                EcoChoice(
+                    label = option.label,
+                    selected = llm.selectedId == option.id,
+                    onClick = { actions.onSelectLlmModel(option.id) },
+                    modifier = Modifier.weight(1f),
+                    minHeight = 48.dp,
+                    contentDescription = option.label,
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.llm_mode_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = llmState.modelName,
