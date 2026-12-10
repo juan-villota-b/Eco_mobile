@@ -3,12 +3,12 @@
 Generado con `tools/intent/dataset/build_dataset.py` (seed=42).
 
 - Clases: 32 (30 tools + chat + unknown)
-- Train: 95,337 ejemplos
-- Val: 2,443
+- Train: 75,033 ejemplos
+- Val: 2,448
 - Test limpio: 1,196
-- Test ASR: 6,776
+- Test ASR: 3,326
 - Test números en palabras: 260
-- Test pares difíciles: 771
+- Test pares difíciles: 437
 - Held-out manual limpio: 320
 - Held-out manual ASR: 960
 - Test multi-orden: 2,000

@@ -6,12 +6,12 @@ Generado desde `data/intent` con `preview_samples.py`.
 
 | Split | Filas |
 |---|---:|
-| train | 95,337 |
-| val | 2,443 |
+| train | 75,033 |
+| val | 2,448 |
 | test_clean | 1,196 |
-| test_asr | 6,776 |
+| test_asr | 3,326 |
 | test_numbers | 260 |
-| test_hard | 771 |
+| test_hard | 437 |
 | heldout_clean | 320 |
 | heldout_asr | 960 |
 | test_multi | 2,000 |
@@ -37,13 +37,13 @@ _Hora, fecha o cuánto falta para una hora._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| ¿cuánto tiempo falta para las ¿en qué día de la semana estamos?? | `clean` | `{"scope": "until"}` |
-| agame el favor cuanto falta para las die | `asr_phonetic` | `{"scope": "until"}` |
-| oye me regalas la hora si puede, por favor | `long_natural` | `{"scope": "time"}` |
+| ¿cuánto falta para las tres? | `clean` | `{"scope": "until"}` |
+| ¿qué cantidad falta para las ¿cuánto falta para la medianoche? | `paraphrase_synonym` | `{"scope": "until"}` |
+| si eres tan amable, ¿cuánto falta para la cinco ¿me entiende por favor? | `paraphrase_polite` | `{"scope": "until"}` |
 
-Held-out: `dime la hora que tienes en el teléfono`
+Held-out: `¿me harías el favor de decirme qué hora marca el reloj?`
 
-ASR: `vea que hora tienes`
+ASR: `en ke fecha estamo grasias`
 
 
 ### `help`
@@ -52,13 +52,13 @@ _Explica qué puede hacer Eco._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| ¿en qué eres capaz de ayudarme ¿me entiende?? | `clean` | `{}` |
-| disculpe ke estas capasitado para aser | `asr_phonetic` | `{}` |
-| hágame el favor, disculpe en que eres capaz de ayudarme muchas gracias | `long_natural` | `{}` |
+| dime tus funciones pues | `clean` | `{}` |
+| ¿en qué eres capaz de ayudarme mil gracias? | `paraphrase_synonym` | `{}` |
+| disculpe, mire, dime tus capacidades gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `no sé qué puedo pedirte, ¿me explicas?`
+Held-out: `¿qué cosas puedo hacer contigo?`
 
-ASR: `vea que puedes hacer`
+ASR: `mire para ke sirve grasia`
 
 
 ### `open`
@@ -67,13 +67,13 @@ _Abre una pantalla de Eco._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| vea, abre el panel avanzado ¿me entiende? | `clean` | `{"screen": "help"}` |
-| entra a opsiones grasia | `asr_phonetic` | `{"screen": "settings"}` |
-| oiga, vea abrir ayuda pues muchas gracias | `long_natural` | `{"screen": "help"}` |
+| muestra ayuda ¿sí? | `clean` | `{"screen": "help"}` |
+| pásame a historial mil gracias | `paraphrase_synonym` | `{"screen": "chats"}` |
+| si eres tan amable, hágame el favor, entra a ayuda | `paraphrase_polite` | `{"screen": "help"}` |
 
-Held-out: `pásame a la sección de ayuda`
+Held-out: `quiero ir a la parte de configuración`
 
-ASR: `por favor muestra avanzado`
+ASR: `yevame a metricas`
 
 
 ### `repeat_last`
@@ -82,13 +82,13 @@ _Repite la última respuesta._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| puedes repetir ¿me entiende? | `clean` | `{}` |
-| puede repetir me entiende | `asr_phonetic` | `{}` |
-| o sea oiga, hagame el favor repiteme la ultima frase muchas gracias | `long_natural` | `{}` |
+| hágame el favor, no alcancé a oírte | `clean` | `{}` |
+| vea, me dices la respuesta anterior | `paraphrase_synonym` | `{}` |
+| me colaboras con puedes decirlo de nuevo gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `no me quedó claro, dilo de nuevo`
+Held-out: `no te entendí, otra vez`
 
-ASR: `repite la ultima respuesta si`
+ASR: `vea dime otra ves`
 
 
 ### `volume_control`
@@ -97,13 +97,13 @@ _Sube, baja, silencia o quita el silencio._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| pon el audio más alto ¿me entiende? | `clean` | `{"action": "up"}` |
-| disculpe bagale | `asr_phonetic` | `{"action": "down"}` |
-| oiga, audio al maximo | `long_natural` | `{"action": "down"}` |
+| hágame el favor, sube el sonido | `clean` | `{"action": "up"}` |
+| vea, baja el sonido si eres tan amable | `paraphrase_synonym` | `{"action": "down"}` |
+| me colaboras con disculpe, sube el audio | `paraphrase_polite` | `{"action": "up"}` |
 
-Held-out: `bájale al volumen`
+Held-out: `súbeme el sonido un poquito`
 
-ASR: `subele me entiende`
+ASR: `oye ponlo en silensio pues`
 
 
 ### `battery_status`
@@ -112,13 +112,13 @@ _Nivel de batería y carga._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| ya cargó del todo gracias | `clean` | `{}` |
-| cuanto le keda a la pila si | `asr_phonetic` | `{}` |
-| mire, le cuento que por favor esta enchufado a la luz si eh | `long_natural` | `{}` |
+| conectado a la corriente ¿me entiende? | `clean` | `{}` |
+| mire, me dices el nivel de batería | `paraphrase_synonym` | `{}` |
+| me colaboras con mire, dime el nivel de batería | `paraphrase_polite` | `{}` |
 
-Held-out: `¿está conectado al cargador?`
+Held-out: `¿la batería está baja?`
 
-ASR: `disculpe me aguanta hasta la noche`
+ASR: `oye bateria baga`
 
 
 ### `system_status`
@@ -127,13 +127,13 @@ _Estado de visión, voz, conteo y router._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| mire, todo funciona bien | `clean` | `{}` |
-| todo esta listo grasias | `asr_phonetic` | `{}` |
-| oiga, mire esta mire operativo el asistente muchas gracias | `long_natural` | `{}` |
+| todo está listo | `clean` | `{}` |
+| si eres tan amable, está funcionando la visión pues | `paraphrase_synonym` | `{}` |
+| por favor, por favor, ¿están cargados los modelos por favor? | `paraphrase_polite` | `{}` |
 
-Held-out: `revisa que todo esté en orden`
+Held-out: `¿está todo listo para usar?`
 
-ASR: `funciona la camara gracias`
+ASR: `agame el favor como va el asistente`
 
 
 ### `weather`
@@ -142,13 +142,13 @@ _Clima actual y pronóstico._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| qué tan caluroso está en Cúcuta | `clean` | `{"city": "Cúcuta"}` |
-| va a aser sol si | `asr_phonetic` | `{}` |
-| hágame el favor, pronostico del clima por vea favor muchas gracias | `long_natural` | `{}` |
+| vea, cómo está el clima | `clean` | `{}` |
+| oye, cómo está el tiempo | `paraphrase_synonym` | `{}` |
+| me colaboras con necesito sombrilla ¿sí si puede? | `paraphrase_polite` | `{}` |
 
-Held-out: `dime la temperatura de Medellín`
+Held-out: `¿me va a llover si salgo ahora?`
 
-ASR: `como esta el tiempo por favor`
+ASR: `ase frio en bogota`
 
 
 ### `news`
@@ -157,13 +157,13 @@ _Titulares de noticias._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| dame los titulares ¿sí? | `clean` | `{}` |
-| por favor leeme las notisias de tecnologia | `asr_phonetic` | `{"topic": "tecnología"}` |
-| hágame el favor, que esta pasando en colombia digamos | `long_natural` | `{"topic": "Colombia"}` |
+| léeme las noticias de economía | `clean` | `{"topic": "economía"}` |
+| si eres tan amable, qué está pasando | `paraphrase_synonym` | `{}` |
+| si eres tan amable, vea, lee las noticias gracias si puede | `paraphrase_polite` | `{}` |
 
-Held-out: `dame un resumen de las noticias`
+Held-out: `lee los titulares del día`
 
-ASR: `disculpe que esta pasando en el pais`
+ASR: `notisia del dia pue`
 
 
 ### `reminder`
@@ -172,13 +172,13 @@ _Recordatorio dentro de N minutos._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| disculpe, recuérdame llamar a mamá en veinte minutos por favor | `clean` | `{"minutes": 20, "kind": "reminder", "text": "llamar a mamá"}` |
-| aviso para ir al mercado en ciento veinte minutos | `asr_numbers` | `{"minutes": 120, "kind": "alarm", "text": "ir al mercado"}` |
-| recuerdame sacar la basura dentro de una ora | `asr_phonetic` | `{"minutes": 60, "kind": "alarm", "text": "sacar la basura"}` |
+| por favor, temporizador de cuarenta y cinco minutos ¿me entiende? | `clean` | `{"minutes": 45, "kind": "timer"}` |
+| pon un aviso en tres minutos para recoger a los niños | `paraphrase_synonym` | `{"minutes": 3, "kind": "timer", "text": "recoger a los niños"}` |
+| disculpe aviso para dormir en ciento veinte minutos | `paraphrase_numbers` | `{"minutes": 120, "kind": "reminder", "text": "dormir"}` |
 
-Held-out: `en un cuarto de hora recuérdame llamar a mi hermana`
+Held-out: `avísame cuando pasen veinte minutos para sacar la comida`
 
-ASR: `hagame el favor recuerdame descansar en diez minutos`
+ASR: `recuerdame en 30 minutos que tengo que tomar la pastilla pues`
 
 
 ### `reminder_clock`
@@ -187,13 +187,13 @@ _Recordatorio a una hora del día._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| avísame a las siete en punto de la noche que regar las plantas | `clean` | `{"hour": 19, "minute": 0, "day_offset": 0, "text": "regar las plantas"}` |
-| avisame a las tre meno cuarto de la tarde ke recoger a los nino | `asr_phonetic` | `{"hour": 14, "minute": 45, "day_offset": 0, "text": "recoger a los niños"}` |
-| oiga, recordatorio para las tres y media de la pues tarde por favor muchas gracias | `long_natural` | `{"hour": 15, "minute": 30, "day_offset": 0}` |
+| avísame a las nueve en punto de la noche que sacar la basura | `clean` | `{"hour": 21, "minute": 0, "day_offset": 0, "text": "sacar la basura"}` |
+| avísame mañana a las seis y cuarto de la tarde si eres tan amable | `paraphrase_synonym` | `{"hour": 18, "minute": 15, "day_offset": 1}` |
+| alarma a las ocho en punto de la noche para hacer la comida si puede | `paraphrase_polite` | `{"hour": 20, "minute": 0, "day_offset": 0, "text": "hacer la comida"}` |
 
-Held-out: `alarma para las seis y media de la mañana`
+Held-out: `mañana temprano, a las seis, despiértame`
 
-ASR: `recordatorio para las cinco en punto de la tarde si`
+ASR: `recordatorio para las sinco en punto de la tarde si`
 
 
 ### `reminder_list`
@@ -202,13 +202,13 @@ _Lista recordatorios pendientes._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| oye, tengo alarmas | `clean` | `{}` |
-| vea ke aviso tengo programado grasias | `asr_phonetic` | `{}` |
-| mire, le cuento que vea cuales son mis recordatorios pues ¿sí? | `long_natural` | `{}` |
+| qué tengo programado ¿sí? | `clean` | `{}` |
+| qué alarmas tengo mil gracias | `paraphrase_synonym` | `{}` |
+| por favor, qué tengo para hoy | `paraphrase_polite` | `{}` |
 
-Held-out: `lee mis alarmas pendientes`
+Held-out: `dime todos mis pendientes`
 
-ASR: `hagame el favor que tengo programado`
+ASR: `oye ke temporisadore tengo`
 
 
 ### `reminder_cancel`
@@ -217,13 +217,13 @@ _Cancela, borra o cambia un recordatorio._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| oye, elimina la alarma de las siete | `clean` | `{}` |
-| cansela la alarma por favor | `asr_phonetic` | `{}` |
-| oiga, elimina la alarma de las ocho si puede, por favor mire | `long_natural` | `{}` |
+| disculpe, cancela el recordatorio de comprar pan | `clean` | `{}` |
+| cancela el aviso de descansar | `paraphrase_synonym` | `{}` |
+| me colaboras con cambia el recordatorio de dormir a las seis por favor | `paraphrase_polite` | `{}` |
 
-Held-out: `mueve la alarma para las siete`
+Held-out: `elimina todos los avisos`
 
-ASR: `cambia el recordatorio de sacar la basura a las once si`
+ASR: `reprograma el recordatorio de aser la comida`
 
 
 ### `torch`
@@ -232,13 +232,13 @@ _Enciende o apaga la linterna._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| hágame el favor, apaga el flash por favor | `clean` | `{}` |
-| por favor prende la lus | `asr_phonetic` | `{}` |
-| alumbra el camino muchas gracias | `long_natural` | `{}` |
+| mire, quita el flash | `clean` | `{}` |
+| hágame el favor, quita la flash ¿me entiende? | `paraphrase_synonym` | `{}` |
+| por favor, alumbra el camino gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `necesito alumbrar, prende el flash`
+Held-out: `quita la linterna`
 
-ASR: `hagame el favor necesito luz gracias`
+ASR: `agame el favor alumbra`
 
 
 ### `hands_free`
@@ -247,13 +247,13 @@ _Activa o desactiva la escucha continua._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| vea, ya no me escuches por favor | `clean` | `{}` |
-| manos libre me entiende | `asr_phonetic` | `{}` |
-| vea, una cosa, oye digamos modo escucha | `long_natural` | `{}` |
+| manos libres por favor | `clean` | `{}` |
+| activa el micrófono permanente mil gracias | `paraphrase_synonym` | `{}` |
+| vea, vea, manos libres | `paraphrase_polite` | `{}` |
 
-Held-out: `deja el micrófono abierto`
+Held-out: `deja de escuchar por un momento`
 
-ASR: `microfono abierto`
+ASR: `disculpe modo manos libre`
 
 
 ### `inspect_money`
@@ -262,13 +262,13 @@ _Identifica el billete visible._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| oye, cuánto vale este billete pues | `clean` | `{"expected": "cien mil"}` |
-| este biyete es de sinco mil | `asr_phonetic` | `{"expected": "cinco mil"}` |
-| vea este billete es de dos mil ¿sí? | `long_natural` | `{"expected": "dos mil"}` |
+| disculpe, reconoce este billete ¿me entiende? | `clean` | `{"expected": "cien mil"}` |
+| este billete cuánto es mil gracias | `paraphrase_synonym` | `{"expected": "cinco mil"}` |
+| oye, hágame el favor, este billete cuánto es | `paraphrase_polite` | `{"expected": "cinco mil"}` |
 
-Held-out: `reconoce la denominación`
+Held-out: `identifica este papel`
 
-ASR: `que denominacion es pues`
+ASR: `disculpe mira este bilete por favor`
 
 
 ### `count_start`
@@ -277,13 +277,13 @@ _Inicia o reinicia el conteo._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| inicia el conteo de billetes gracias | `clean` | `{}` |
-| oye empesemo a contar | `asr_phonetic` | `{}` |
-| hagame el favor modo conteo vea ¿sí? | `long_natural` | `{}` |
+| empezar de cero el conteo por favor | `clean` | `{}` |
+| empezar de cero el conteo si eres tan amable | `paraphrase_synonym` | `{}` |
+| vea, quiero contar plata pues | `paraphrase_polite` | `{}` |
 
-Held-out: `vamos a contar lo que tengo`
+Held-out: `vamos a sumar los billetes`
 
-ASR: `vea activa el conteo gracias`
+ASR: `agame el favor empiesa a contar`
 
 
 ### `count_add`
@@ -292,13 +292,13 @@ _Agrega, sigue o deshace un billete._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| cuenta el que está en la mesa ¿me entiende? | `clean` | `{}` |
-| agame el favor agrega el bilete ke te estoy mostrando | `asr_phonetic` | `{}` |
-| perdone, cuenta el billete gracias si mire bueno puede, por favor | `long_natural` | `{}` |
+| mire, agrega otro billete | `clean` | `{}` |
+| si eres tan amable, quita el último billete ¿sí? | `paraphrase_synonym` | `{}` |
+| si eres tan amable, oye, quita el último billete gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `añade el que acabo de poner`
+Held-out: `quita el último que agregué`
 
-ASR: `mire quita el ultimo billete si`
+ASR: `agame el favor kita el ultimo`
 
 
 ### `count_stop`
@@ -307,13 +307,13 @@ _Termina el conteo._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| vea, para de contar | `clean` | `{}` |
-| sierra el conteo si | `asr_phonetic` | `{}` |
-| mire oiga, hasta aqui el conteo pues ¿sí? | `long_natural` | `{}` |
+| oye, hasta aquí | `clean` | `{}` |
+| para el conteo mil gracias | `paraphrase_synonym` | `{}` |
+| disculpe, para el conteo gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `finaliza el conteo`
+Held-out: `hasta aquí`
 
-ASR: `oye finaliza el conteo`
+ASR: `agame el favor sal del conteo por favor`
 
 
 ### `count_total`
@@ -322,13 +322,13 @@ _Total parcial del conteo._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| hágame el favor, cuántos billetes hay | `clean` | `{}` |
-| agame el favor cuanto ay en la cuenta | `asr_phonetic` | `{}` |
-| perdone, eh como va la suma ¿sí? | `long_natural` | `{}` |
+| hágame el favor, cuánta plata llevo | `clean` | `{}` |
+| qué cantidad hay en el conteo pues | `paraphrase_synonym` | `{}` |
+| disculpe, mire, cuánta plata conté por favor | `paraphrase_polite` | `{}` |
 
-Held-out: `¿cuál es el total parcial?`
+Held-out: `¿cuánto es el total hasta ahora?`
 
-ASR: `vea cuanta plata salio`
+ASR: `disculpe total parsial pue`
 
 
 ### `wallet_open`
@@ -337,13 +337,13 @@ _Registra el efectivo inicial._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| mire, abre caja con 50.000 | `clean` | `{"cash": 50000}` |
-| abre la billetera con mil | `asr_numbers` | `{"cash": 1000}` |
-| empese el dia con sesenta mil | `asr_phonetic` | `{"cash": 60000}` |
+| hágame el favor, abre la billetera con el conteo por favor | `clean` | `{"from_count": true}` |
+| cargo 35.000 en la cartera | `paraphrase_synonym` | `{"cash": 35000}` |
+| empece el dia con quince mil | `paraphrase_numbers` | `{"cash": 15000}` |
 
-Held-out: `empiezo el día con cincuenta mil`
+Held-out: `empecemos con sesenta mil`
 
-ASR: `vea cargo 40000 en la billetera`
+ASR: `hagame el favor empieza el dia con 15 mil por favor`
 
 
 ### `expense_add`
@@ -352,13 +352,13 @@ _Anota una compra._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| hágame el favor, me gasté 200.000 en el internet | `clean` | `{"amount": 200000, "concept": "el internet"}` |
-| gaste treinta y cinco mil en la luz hoy | `asr_numbers` | `{"amount": 35000, "concept": "la luz"}` |
-| pague viente mil de el arriendo | `asr_phonetic` | `{"amount": 20000, "concept": "el arriendo"}` |
+| gasté 80000 en los pañales | `clean` | `{"amount": 80000, "concept": "los pañales"}` |
+| vea, adquirí la carne por 500 mil | `paraphrase_synonym` | `{"amount": 500000, "concept": "la carne"}` |
+| oye registra cuarenta mil en el domicilio | `paraphrase_numbers` | `{"amount": 40000, "concept": "el domicilio"}` |
 
-Held-out: `gasté ocho mil en la droguería`
+Held-out: `registra doce mil en comida`
 
-ASR: `anota una compra de 50 000`
+ASR: `anota que gaste 500 000 en los panales`
 
 
 ### `expense_total`
@@ -367,13 +367,13 @@ _Total de gastos de hoy._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| total del día gracias | `clean` | `{}` |
-| cuanto yevo en gasto pue | `asr_phonetic` | `{}` |
-| oiga, oye total gastado | `long_natural` | `{}` |
+| vea, cuánto llevo gastado | `clean` | `{}` |
+| hágame el favor, qué cantidad llevo en gastos | `paraphrase_synonym` | `{}` |
+| me colaboras con por favor, cuánto gasté en total por favor ¿me colaboras? | `paraphrase_polite` | `{}` |
 
-Held-out: `¿cuánto se ha gastado en el día?`
+Held-out: `¿cuánta plata se me ha ido hoy?`
 
-ASR: `disculpe cuanto gaste hoy`
+ASR: `cuanta plata se me a ido`
 
 
 ### `expense_list`
@@ -382,13 +382,13 @@ _Lista las compras de hoy._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| mire, dime en qué gasté | `clean` | `{}` |
-| ke pago anote | `asr_phonetic` | `{}` |
-| por favor detalle de gastos ¿me colabora? | `long_natural` | `{}` |
+| hágame el favor, dime en qué gasté | `clean` | `{}` |
+| disculpe, qué pagué hoy mil gracias | `paraphrase_synonym` | `{}` |
+| vea, lista de compras de hoy | `paraphrase_polite` | `{}` |
 
-Held-out: `¿en qué se me fue la plata hoy?`
+Held-out: `dime en qué he gastado`
 
-ASR: `vea que pague hoy`
+ASR: `agame el favor dime las compra del dia por favor`
 
 
 ### `wallet_summary`
@@ -397,13 +397,13 @@ _Cuánto queda en la billetera._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| hágame el favor, cómo va la billetera | `clean` | `{}` |
-| cuanta plata tengo grasias | `asr_phonetic` | `{}` |
-| perdone, mire cuanta plata tengo por favor ¿sí? | `long_natural` | `{}` |
+| cuánto me queda pues | `clean` | `{}` |
+| vea, qué cantidad me sobra | `paraphrase_synonym` | `{}` |
+| vea, cómo está la billetera pues gracias | `paraphrase_polite` | `{}` |
 
-Held-out: `dime el saldo de la billetera`
+Held-out: `¿me alcanza para el resto del día?`
 
-ASR: `oye saldo del dia me entiende`
+ASR: `agame el favor resumen de la biyetera grasia`
 
 
 ### `wallet_reset`
@@ -412,13 +412,13 @@ _Borra la billetera de hoy._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| disculpe, resetea el efectivo | `clean` | `{}` |
-| vea limpia los gastos de oy | `asr_phonetic` | `{}` |
-| disculpe, necesito que vea borra todo lo de la billetera si puede, por favor | `long_natural` | `{}` |
+| vea, reinicia la billetera | `clean` | `{}` |
+| oye, vuelve a cero la cartera | `paraphrase_synonym` | `{}` |
+| mire, limpia los gastos de hoy gracias ¿me colaboras? | `paraphrase_polite` | `{}` |
 
-Held-out: `reinicia el día desde cero`
+Held-out: `reinicia la billetera para hoy`
 
-ASR: `mire reinicia la billetera`
+ASR: `limpia los gastos de oy por favor`
 
 
 ### `math`
@@ -427,13 +427,13 @@ _Suma, resta, multiplica o divide._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| quiero saber 231 dividido entre 3 | `clean` | `{"left": 231, "right": 3, "operator": "div"}` |
-| noventa y ocho veces cinco | `asr_numbers` | `{"left": 98, "right": 5, "operator": "mul"}` |
-| as la suma de veinte mas veintido | `asr_phonetic` | `{"left": 20, "right": 22, "operator": "add"}` |
+| ¿me ayudas con una cuenta? 54 restado de 23 | `clean` | `{"left": 54, "right": 23, "operator": "sub"}` |
+| ¿qué cantidad da cincuenta y ocho y 91? | `paraphrase_synonym` | `{"left": 58, "right": 91, "operator": "add"}` |
+| me ayudas con una cuenta treinta sumado a trescientos mil | `paraphrase_numbers` | `{"left": 30, "right": 300000, "operator": "add"}` |
 
-Held-out: `multiplica cuarenta por doce`
+Held-out: `resta ochenta menos veinticinco`
 
-ASR: `por favor cuanto da 13 sumado a doce`
+ASR: `cuanto da quinientos mil y 12 pues`
 
 
 ### `percent`
@@ -442,13 +442,13 @@ _Porcentaje de un monto._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| sácame el cincuenta por ciento de 1.000 | `clean` | `{"base": 1000, "rate": 50}` |
-| el 5 por ciento de 2 mil | `asr_light` | `{"base": 2000, "rate": 5}` |
-| dime el setenta y cinco por ciento de doce mil | `asr_numbers` | `{"base": 12000, "rate": 75}` |
+| el 5 por ciento de trescientos mil | `clean` | `{"base": 300000, "rate": 5}` |
+| me dices el 75 por ciento de 35000 | `paraphrase_synonym` | `{"base": 35000, "rate": 75}` |
+| sacale el quince por ciento a veinticinco mil | `paraphrase_numbers` | `{"base": 25000, "rate": 15}` |
 
-Held-out: `¿qué es el cincuenta por ciento de doscientos mil?`
+Held-out: `calcula el diez por ciento de mi saldo`
 
-ASR: `oye el diez por ciento de 100 mil`
+ASR: `calcula el 75 por ciento de 1 mil`
 
 
 ### `change`
@@ -457,13 +457,13 @@ _Vueltas entre lo pagado y el precio._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| me sobra algo si pago 35 mil y vale 5 mil | `clean` | `{"paid": 35000, "price": 5000}` |
-| si pago cincuenta mil y vale cuarenta y cinco mil cuanto me devuelven | `asr_numbers` | `{"paid": 50000, "price": 45000}` |
-| me sobra algo si pago sinco mil y vale treinta y sinco miel | `asr_phonetic` | `{"paid": 5000, "price": 35000}` |
+| tengo 2.000 y vale 200 mil cuánto me queda | `clean` | `{"paid": 2000, "price": 200000}` |
+| aboné con 15000 y vale 30.000 | `paraphrase_synonym` | `{"paid": 15000, "price": 30000}` |
+| mire tengo treinta y cinco mil y vale treinta mil cuanto me queda | `paraphrase_numbers` | `{"paid": 35000, "price": 30000}` |
 
-Held-out: `calcula el cambio de ochenta mil menos cuarenta mil`
+Held-out: `me devuelven algo si pago con treinta mil y vale veinticinco mil`
 
-ASR: `mire me devuelven algo si pago 100 mil y vale 95 000`
+ASR: `mire me devuelven algo si pago 40000 y vale 12k`
 
 
 ### `memory`
@@ -472,13 +472,13 @@ _Recuerda la conversación o la última respuesta._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| por favor, qué compré al final gracias | `clean` | `{"field": "last_expense"}` |
-| disculpe asme un resumen de lo anterior | `asr_phonetic` | `{"field": "summary"}` |
-| vea, una cosa, dime tu ultima respuesta muchas gracias | `long_natural` | `{"field": "last_answer"}` |
+| por favor, resumen de la conversación | `clean` | `{"field": "summary"}` |
+| cuál fue la última respuesta mil gracias | `paraphrase_synonym` | `{"field": "last_answer"}` |
+| cuál fue mi último mensaje ¿sí gracias? | `paraphrase_polite` | `{"field": "last_user"}` |
 
-Held-out: `¿cuál fue el último gasto que anoté?`
+Held-out: `¿qué fue lo último que hablamos?`
 
-ASR: `hagame el favor memoria de la ultima respuesta`
+ASR: `agame el favor cual fue mi ultima orden`
 
 
 ### `chat`
@@ -487,13 +487,13 @@ _Charla general._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| vecino, ¿qué opinas del día de hoy? pues | `clean` | `{}` |
-| disculpa kiero charlar un rato | `asr_phonetic` | `{}` |
-| perdone, hola dime algo para digamos animarme amigo | `long_natural` | `{}` |
+| disculpa, buenas tardes | `clean` | `{}` |
+| qué haces si eres tan amable | `paraphrase_synonym` | `{}` |
+| por favor, buenas, me puedes acompañar pues | `paraphrase_polite` | `{}` |
 
-Held-out: `necesito compañía`
+Held-out: `¿cómo te va hoy?`
 
-ASR: `vecino quiero charlar un rato`
+ASR: `buenas como te va oy`
 
 
 ### `unknown`
@@ -502,29 +502,32 @@ _Fuera de las tools de Eco._
 
 | Texto | Fuente | Slots |
 |---|---|---|
-| siguiente canción | `clean` | `{}` |
-| envia un mensage | `asr_phonetic` | `{}` |
-| vea manda un correo si puede, por favor | `long_natural` | `{}` |
+| qué hora es en tokio | `clean` | `{}` |
+| abrir whatsapp rápido | `paraphrase_synonym` | `{}` |
+| si eres tan amable, disculpe, entra a la aplicación del banco | `paraphrase_polite` | `{}` |
 
-Held-out: `¿cuánto vale el dólar hoy?`
+Held-out: `pide un domicilio de pizza`
 
-ASR: `por favor cual es la capital de francia`
+ASR: `sube una istoria a instagram`
 
 
 ## Variantes de una misma frase
 
-Base: `recuerdame sacar la basura dentro de una ora`
+Base: `por favor, temporizador de cuarenta y cinco minutos ¿me entiende?`
 
 | Variante | Tipo |
 |---|---|
-| recuerdame sacar la basura dentro de una ora | `clean` |
-| recuerdame la basura dentro de una ora | `asr_drop` |
-| recuerdame sacar la basura dentro de ora una | `asr_swap` |
-| recuerdame sacar la basura dentro de eh una ora | `asr_filler` |
-| recuerdame sacar la basura ddentro de una ora | `typo` |
-| recuerdame sacar la basura de una ora | `asr_heavy` |
-| vea, pues una cosa, recuerdame sacar la basura dentro de una ora | `long_natural` |
-| recuerdame sacar la basura dentro de ora | `asr_random` |
+| por favor, temporizador de cuarenta y cinco minutos ¿me entiende? | `clean` |
+| disculpe, por favor, temporizador de cuarenta y cinco minutos ¿me entiende? | `paraphrase_polite` |
+| mire, por favor, temporizador de cuarenta y cinco minutos ¿me entiende? | `paraphrase_polite_2` |
+| si eres tan amable, temporizador de cuarenta y cinco minutos ¿me entiende? | `paraphrase_synonym` |
+| por favor temporizador de cuarenta y cinco minutos me entiende | `paraphrase_numbers` |
+| temporizador de cuarenta y cinco minutos ¿me entiende, por favor? | `paraphrase_reorder` |
+| mire, le cuento que por favor temporizador de cuarenta y cinco minutos me entiende ¿me colabora? | `long_natural` |
+| por favor temporisador de cuarenta y sinco minutos me entiende | `asr_phonetic` |
+| por favor temporizador cuarenta y cinco minutos me entiende | `asr_drop` |
+| por favor temporizador e cuarenta y cinco minutos me entiende | `typo` |
+| digamos por favor temporisador de cuarenta sinco minuo me entiende | `asr_heavy` |
 
 ## Órdenes concatenadas (test_multi)
 

@@ -223,19 +223,72 @@ def heavy_asr(text: str) -> str:
     return typo(text) if random.random() < 0.3 else text
 
 
+_SYNONYMS = [
+    ("dime", "indícame"), ("dime", "me dices"), ("abre", "abrir"),
+    ("abre", "muéstrame"), ("prende", "enciende"), ("apaga", "desactiva"),
+    ("plata", "dinero"), ("linterna", "flash"), ("billetera", "cartera"),
+    ("recordatorio", "aviso"), ("clima", "tiempo"), ("noticias", "información"),
+    ("gasté", "me gasté"), ("compré", "adquirí"), ("pagué", "aboné"),
+    ("cuánto", "qué cantidad"), ("por favor", "si eres tan amable"),
+    ("gracias", "mil gracias"), ("hola", "buenas"),
+]
+
+
+def clean_synonym(text: str) -> str:
+    pairs = list(_SYNONYMS)
+    random.shuffle(pairs)
+    for source, replacement in pairs:
+        pattern = re.compile(rf"\b{re.escape(source)}\b", re.IGNORECASE)
+        if pattern.search(text):
+            return pattern.sub(replacement, text, count=1)
+    return text
+
+
+def clean_polite(text: str) -> str:
+    if random.random() < 0.6:
+        text = random.choice([
+            "por favor, ", "disculpe, ", "oye, ", "vea, ", "mire, ",
+            "si eres tan amable, ", "me colaboras con ",
+        ]) + text
+    if random.random() < 0.5:
+        base = text.rstrip("?¡!.")
+        punct = "?" if text.endswith("?") else ""
+        text = base + random.choice([" por favor", " gracias", " si puede", " ¿me colaboras?"]) + punct
+    return text
+
+
+def clean_reorder(text: str) -> str:
+    for prefix in ("por favor, ", "disculpe, ", "oye, ", "vea, ", "mire, "):
+        if text.lower().startswith(prefix):
+            rest = text[len(prefix):].rstrip("?¡!.")
+            punct = "?" if text.endswith("?") else ""
+            return rest + ", " + prefix.rstrip(", ") + punct
+    return text
+
+
+def clean_numbers(text: str) -> str:
+    return normalize_asr(numbers_to_words(text))
+
+
 def augment(sample: Sample, n: int = 8) -> list[tuple[str, str]]:
     """Return (text, source) variants; labels/slots stay from the base sample."""
     base = sample.text
-    variants: list[tuple[str, str]] = [(base, "clean")]
-    variants.append((light_asr(base), "asr_light"))
-    variants.append((number_asr(base), "asr_numbers"))
-    variants.append((phonetic_asr(base), "asr_phonetic"))
-    variants.append((drop_word(light_asr(base)), "asr_drop"))
-    variants.append((swap_words(light_asr(base)), "asr_swap"))
-    variants.append((insert_filler(light_asr(base)), "asr_filler"))
-    variants.append((typo(light_asr(base)), "typo"))
-    variants.append((heavy_asr(base), "asr_heavy"))
-    variants.append((long_natural(base), "long_natural"))
+    variants: list[tuple[str, str]] = [
+        (base, "clean"),
+        (clean_polite(base), "paraphrase_polite"),
+        (clean_polite(base), "paraphrase_polite_2"),
+        (clean_synonym(base), "paraphrase_synonym"),
+        (clean_synonym(base), "paraphrase_synonym_2"),
+        (clean_numbers(base), "paraphrase_numbers"),
+        (clean_reorder(base), "paraphrase_reorder"),
+        (long_natural(base), "long_natural"),
+        (light_asr(base), "asr_light"),
+        (number_asr(base), "asr_numbers"),
+        (phonetic_asr(base), "asr_phonetic"),
+        (drop_word(light_asr(base)), "asr_drop"),
+        (typo(light_asr(base)), "typo"),
+        (heavy_asr(base), "asr_heavy"),
+    ]
     # Additional random variants up to n.
     while len(variants) < n:
         choice = random.choice(

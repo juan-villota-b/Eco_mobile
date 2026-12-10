@@ -11,12 +11,12 @@ Contenido actual:
 
 | Split | Filas |
 |---|---:|
-| train | 95.337 |
-| val | 2.443 |
+| train | 75.033 |
+| val | 2.448 |
 | test_clean | 1.196 |
-| test_asr | 6.776 |
+| test_asr | 3.326 |
 | test_numbers | 260 |
-| test_hard | 771 |
+| test_hard | 437 |
 | heldout_clean | 320 |
 | heldout_asr | 960 |
 | test_multi | 2.000 |
@@ -73,7 +73,7 @@ python train_transformer.py \
    transformer supera al baseline en `heldout_asr`, `test_hard` y `test_multi`.
 7. Si pasa, exportar a ONNX y seguir con la integración Android.
 
-Tiempo estimado: 20–45 min en T4 con 95k ejemplos, `max_length=64`, 3 epochs.
+Tiempo estimado: 15–35 min en T4 con 75k ejemplos, `max_length=64`, 3 epochs.
 Si hay OOM, bajar `batch-size` a 16 y usar `gradient_accumulation_steps=2` (el
 script actual usa 1; ajustar `TrainingArguments` si hace falta).
 

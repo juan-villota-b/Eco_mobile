@@ -27,9 +27,10 @@ def pick(rows: list[dict], n: int) -> list[dict]:
     for row in rows:
         buckets[row.get("source", "")].append(row)
     order = [
-        "clean", "asr_light", "asr_numbers", "asr_phonetic", "long_natural",
-        "hard_negative", "asr_drop", "asr_swap", "asr_filler", "typo",
-        "asr_heavy", "asr_random",
+        "clean", "paraphrase_synonym", "paraphrase_numbers", "paraphrase_polite",
+        "paraphrase_reorder", "asr_light", "asr_numbers", "asr_phonetic",
+        "long_natural", "hard_negative", "asr_drop", "typo", "asr_heavy",
+        "asr_random",
     ]
     out = []
     for source in order:

@@ -14,12 +14,12 @@ Generado por `tools/intent/dataset/build_dataset.py`, en `data/intent/`
 
 | Split | Filas |
 |---|---:|
-| train | 95.337 |
-| val | 2.443 |
+| train | 75.033 |
+| val | 2.448 |
 | test_clean | 1.196 |
-| test_asr | 6.776 |
+| test_asr | 3.326 |
 | test_numbers | 260 |
-| test_hard | 771 |
+| test_hard | 437 |
 | heldout_clean | 320 |
 | heldout_asr | 960 |
 | test_multi | 2.000 |
@@ -53,12 +53,12 @@ python3 -m tools.intent.dataset.build_dataset --out data/intent --augment 16
 
 | Test | Accuracy | Macro F1 (presentes) |
 |---|---:|---:|
-| test_asr | 99,01 % | 98,62 % |
-| test_hard | 97,67 % | 97,42 % |
-| heldout_clean | 99,38 % | 99,37 % |
-| heldout_asr | 99,58 % | 99,59 % |
+| test_asr | 97,53 % | 96,20 % |
+| test_hard | 96,34 % | 96,27 % |
+| heldout_clean | 99,69 % | 99,69 % |
+| heldout_asr | 99,58 % | 99,58 % |
 | test_numbers | 99,23 % | 99,30 % |
-| test_multi (splitter) | 93,40 % exact | — |
+| test_multi (splitter) | 99,20 % exact | — |
 
 El baseline es fuerte porque el dataset es sintético y las keywords son claras.
 El transformer debe mejorar sobre todo en ASR, pares difíciles y multi-orden.

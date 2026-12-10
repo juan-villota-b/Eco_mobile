@@ -30,7 +30,15 @@ _CUES = [
     "súbele", "subele", "bájale", "bajale", "repíteme", "repiteme", "apunta",
     "quita", "necesito", "listo", "lista", "disponible", "conectado", "cargando",
     "cargador", "resetea", "reinicia", "ya no", "sombrilla", "dame", "resultado",
-    "sal", "oye", "vea", "mire", "disculpe",
+    "sal", "oye", "vea", "mire", "disculpe", "quiero", "ir a", "limpia",
+    "limpiar", "repetir", "terminó", "termino", "sigue", "seguir", "micrófono",
+    "microfono", "subtotal", "resumen", "respuesta", "anterior", "hasta aquí",
+    "hasta aqui", "suficiente", "no alcancé", "no alcance", "no escuché",
+    "no escuche", "dame", "resultado", "lista", "gastos", "compra", "compras",
+    "temperatura", "entra", "empieza", "ya cargó", "ya cargo", "cargó", "cargo",
+    "operativo", "silencia", "tengo", "alumbra", "mira", "llover",
+    "visión", "vision", "funciona", "funcionando", "añade", "cuáles", "cuales",
+    "nublado", "escucha", "permanente",
 ]
 
 _NUMBER_LEFT = (
@@ -43,10 +51,20 @@ _NUMBER_RIGHT = "uno|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve"
 
 def _has_cue(text: str) -> bool:
     lowered = text.lower()
-    return any(
+    if any(
         re.search(rf"\b{re.escape(cue)}\b", lowered)
         for cue in _CUES
-    )
+    ):
+        return True
+    if "por ciento" in lowered:
+        return True
+    if re.search(r"\d", lowered) and re.search(
+        r"\d\s*(por(?!\s+favor)|entre|mas|más|menos)\b|"
+        r"\b(por(?!\s+favor)|entre|mas|más|menos)\s*\d",
+        lowered,
+    ):
+        return True
+    return bool(re.fullmatch(r"[\d\s.,]+", lowered.strip()))
 
 
 def _protect_numbers(text: str) -> str:
@@ -54,14 +72,36 @@ def _protect_numbers(text: str) -> str:
         rf"\b({_NUMBER_LEFT})\s+y\s+({_NUMBER_RIGHT})\b",
         re.IGNORECASE,
     )
-    return pattern.sub(r"\1 § \2", text)
+    text = pattern.sub(r"\1 § \2", text)
+    text = re.sub(r"\b(\d+)\s+y\s+(\d+)\b", r"\1 § \2", text)
+    text = re.sub(
+        r"\b(\d+)\s+y\s+(un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|mil)\b",
+        r"\1 § \2",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return text
+
+
+def _protect_times(text: str) -> str:
+    clock = r"(?:una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\d{1,2})"
+    part = r"(?:media|cuarto|diez|veinte|veinticinco|treinta|cuarenta|cincuenta)"
+    text = re.sub(
+        rf"\b(a\s+las?\s+{clock})\s+y\s+({part})\b", r"\1 § \2", text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        rf"\b({clock}\s+(?:horas?|minutos?))\s+y\s+({part})\b", r"\1 § \2", text,
+        flags=re.IGNORECASE,
+    )
+    return text
 
 
 def split_multi(text: str) -> list[str]:
     text = text.strip()
     if not text:
         return []
-    protected = _protect_numbers(text)
+    protected = _protect_times(_protect_numbers(text))
     # Explicit connectors always split: "luego", "después", "también", "y luego".
     strong_parts = _STRONG_PATTERN.split(protected)
     clauses: list[str] = []
