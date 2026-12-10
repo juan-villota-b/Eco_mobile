@@ -207,6 +207,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                             asr.isListening -> "Escuchando"
                             asr.preparing -> "Preparando voz"
                             asr.message.isNotBlank() -> asr.message
+                            it.status == EcoStatus.LISTENING -> "Listo"
                             else -> it.statusDetail
                         },
                     )

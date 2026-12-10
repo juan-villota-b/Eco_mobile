@@ -388,8 +388,8 @@ cd android
 
 | APK | Tamaño | SHA-256 |
 |---|---:|---|
-| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.941.386 B | `b6a830fbb8b3aff7c2a7f63e371849ba92a9e04583b6b09f2f4b751225c87fe6` |
-| `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.264.843 B | `ae0a0df83356fc4cbf1b3bf8dc0307298d093d497566fb87d617adf0feac4b07` |
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.941.386 B | `bc0595db4f00e12dbc43adff56eb2d44e4bb62bf862fb48778a1e26a154bbc08` |
+| `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.264.843 B | `0accb3f82659d29acc4f47dbb4f0a8bf2b400956d7c8d9544fe52cca31a8393c` |
 
 El release se firma con `~/.android/debug.keystore` solo para sideload local;
 para distribución hay que configurar una clave de release propia.
