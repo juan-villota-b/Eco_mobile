@@ -10,6 +10,8 @@ import com.juanvillota.eco.contract.LlmState
 import com.juanvillota.eco.contract.LlmStatus
 import com.juanvillota.eco.contract.LlmUi
 import com.juanvillota.eco.contract.MetricsUi
+import com.juanvillota.eco.contract.MessageRole
+import com.juanvillota.eco.contract.MessageUi
 import com.juanvillota.eco.contract.ModelFileUi
 import com.juanvillota.eco.contract.ModelsUi
 import com.juanvillota.eco.contract.MoneyDetection
@@ -83,11 +85,24 @@ private val previewCandidate = MoneyDetection(
 /** "Ahora" with a confirmed 20.000 detection and the camera off. */
 internal val PreviewNowState = UiState(
     status = EcoStatus.READY,
-    statusDetail = "Micrófono y voz listos.",
-    answer = "Son veinte mil pesos.",
+    statusDetail = "",
+    answer = "Es un billete de veinte mil pesos.",
     transcript = "¿Qué billete es este?",
     lastAction = "vision",
     initialized = true,
+    messages = listOf(
+        MessageUi(1, MessageRole.PERSON, "¿Cuánto es 20.000 por 3?"),
+        MessageUi(2, MessageRole.ECO, "Son $ 60.000 pesos."),
+        MessageUi(3, MessageRole.PERSON, "¿Qué billete es este?"),
+        MessageUi(4, MessageRole.ECO, "Es un billete de veinte mil pesos."),
+        MessageUi(
+            5,
+            MessageRole.VISION,
+            "Billete de veinte mil pesos",
+            denomination = 20_000,
+            confidence = 0.96f,
+        ),
+    ),
     vision = VisionUi(
         status = "ok",
         message = "",
@@ -96,6 +111,8 @@ internal val PreviewNowState = UiState(
         inferenceMs = 118f,
         medianInferenceMs = 124f,
         modelReady = true,
+        frameWidth = 480,
+        frameHeight = 640,
     ),
     permissions = PermissionsUi(
         microphone = true,
@@ -135,12 +152,38 @@ internal val PreviewNowState = UiState(
     snackbar = null,
 )
 
+/** "Ahora" at launch: no messages, microphone ready, camera off. */
+internal val PreviewEmptyState = PreviewNowState.copy(
+    answer = "",
+    transcript = "",
+    messages = emptyList(),
+    asrLevel = 0f,
+    vision = VisionUi(),
+    permissions = PermissionsUi(
+        microphone = true,
+        camera = false,
+        notifications = false,
+        exactAlarms = false,
+    ),
+)
+
+/** "Ahora" while listening, with a live partial transcript. */
+internal val PreviewConversationState = PreviewNowState.copy(
+    status = EcoStatus.READY,
+    transcript = "",
+    asrLevel = 0f,
+)
+
 /** "Ahora" with an active count and a pending permission. */
 internal val PreviewCountState = PreviewNowState.copy(
     status = EcoStatus.COUNTING,
     statusDetail = "Cuenta en curso.",
     answer = "Llevas tres billetes: cincuenta mil pesos.",
     transcript = "",
+    messages = PreviewNowState.messages + listOf(
+        MessageUi(6, MessageRole.SYSTEM, "Conteo iniciado."),
+        MessageUi(7, MessageRole.ECO, "Llevas tres billetes: $ 50.000 pesos."),
+    ),
     vision = PreviewNowState.vision.copy(
         detections = listOf(
             previewDetection,
