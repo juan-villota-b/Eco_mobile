@@ -1,17 +1,19 @@
 # Plan — Eco Android
 
-> **Etapa 2 — rama `feat/intent-router` (2026-12-09):** el enfoque cambia a
-> router de intenciones ML + tools, con LFM2.5-350M solo para chat. Ver
-> [`docs/plan-intent-router.md`](docs/plan-intent-router.md).
+> **Etapa 3 (2026-12-10):** el LLM fue eliminado. El agente usa un router de
+> intenciones local por texto, 29 tools y un inspector de trazas. Clima y
+> noticias son online opcionales. Ver [`docs/plan-intent-router.md`](docs/plan-intent-router.md).
+> Las secciones de LLM de este documento son históricas.
+
 
 **Proyecto:** raíz de este repositorio  
 **Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
 UI y ML integrados en `main`; rediseño Intaglio de la pantalla Ahora
 (`docs/design/eco-ui-redesign.md`), catálogo de skills/tools visible en Avanzado
-y billetera diaria con efectivo, compras y saldo; modelos 350M/1.2B seleccionables, 129 tests JVM y 41 tests instrumentados en verde; APK debug y release firmado para sideload verificados.
+y billetera diaria con efectivo, compras y saldo; router de texto local, 129 tests JVM y 41 tests instrumentados en verde; APK debug y release firmado para sideload verificados.
 Evidencia completa en [`docs/verification.md`](docs/verification.md).  
 **Pendiente:** validación en el Infinix real (rendimiento, cámara, micrófono,
-batería/temperatura) con LFM2.5-1.2B; el emulador no representa al teléfono.
+batería/temperatura) del router y la visión; el emulador no representa al teléfono.
 
 ---
 

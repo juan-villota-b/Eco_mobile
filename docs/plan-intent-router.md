@@ -2,6 +2,13 @@
 
 **Rama:** `feat/intent-router`.
 **Fecha:** 2026-12-09.
+**Estado (2026-12-10):** implementado y probado en Infinix X6850 (Android 16,
+arm64-v8a). 29 tools + `chat` + `unknown` = 31 clases. Modelo TF-IDF +
+regresión logística en `assets/intent_model.json`, entrenado con 125
+transcripciones reales de Vosk (`tools/intent/asr_loop.py`). El LLM y el módulo
+`:llama` fueron eliminados; el APK debug quedó en ~90 MB. Clima y noticias
+funcionan con Open-Meteo/Google News RSS y fallback sin conexión. El inspector
+de Avanzado muestra la entrada y salida de la última llamada de cada tool.
 **Restricciones:** entrada solo texto (el ASR ya existe fuera de este router),
 sin entrenar ni fine-tunear modelos, entrega mañana, offline, Android/Kotlin.
 

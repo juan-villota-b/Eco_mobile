@@ -1,52 +1,64 @@
 # Eco Android
 
-Asistente offline para una persona con baja visión en Colombia. Lee billetes
-con la cámara, escucha órdenes en español, habla con TTS y conversa con un
-modelo local **LFM2.5-1.2B-Instruct**. El dinero, la hora, el conteo, los
-recordatorios y la billetera se ejecutan con código determinístico: el modelo
-no inventa cifras críticas.
+Asistente para una persona con baja visión en Colombia. Lee billetes con la
+cámara, escucha órdenes en español, habla con TTS y elige la herramienta con un
+**router de intenciones local por texto**. No hay LLM generativo: el dinero, la
+hora, el conteo, los recordatorios y la billetera se ejecutan con código
+determinístico.
 
 ## Funcionalidad
 
 - **Billetes**: detector + clasificador ONNX, sin OCR, con cajas y confianza.
 - **Voz**: Vosk offline en español; captura push-to-talk solo mientras se
   mantiene presionado el botón.
-- **Conversación**: LFM2.5-1.2B Q4_0 local, con un protocolo de tools/skills.
+- **Router de texto**: TF-IDF + regresión logística, 29 tools + `chat` +
+  `unknown`; si duda, pregunta.
 - **Recordatorios**: AlarmManager, alarmas exactas y fallback inexacto.
-- **Billetera**: efectivo inicial del día, compras, gasto y saldo.
+- **Billetera**: efectivo inicial, compras, gasto, saldo y lista de compras.
+- **Accesibilidad**: repetir la última respuesta, volumen y batería por voz.
+- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). Si no
+  hay conexión, responden “No hay conexión a internet”.
 - **UI**: pantalla única para baja visión, cámara grande, conversación tipo
   registro y pantalla Avanzado oculta con ajustes, métricas y catálogo de tools.
+  Al expandir una tool se ve su resumen, su entrada y la última salida.
 
 ## Skills y tools
 
-El catálogo vive en `AgentToolCatalog` y alimenta tanto el prompt del agente
-como la vista **Avanzado → Herramientas del agente**:
+El catálogo vive en `AgentToolCatalog` y alimenta la vista **Avanzado →
+Herramientas del agente**:
 
 | Skill | Tools |
 |---|---|
-| Asistente general | `time_now`, `help` |
+| Asistente general | `time_now`, `help`, `open` |
+| Voz y accesibilidad | `repeat_last`, `volume_control` |
+| Teléfono | `battery_status`, `system_status` |
+| Clima y noticias | `weather`, `news` |
 | Recordatorios | `reminder`, `reminder_clock`, `reminder_list`, `reminder_cancel` |
-| Cámara | `camera`, `torch`, `camera_settings` |
+| Linterna y manos libres | `torch`, `hands_free` |
 | Billetes | `inspect_money`, `count_start`, `count_add`, `count_stop`, `count_total` |
 | Billetera | `wallet_open`, `expense_add`, `expense_total`, `expense_list`, `wallet_summary`, `wallet_reset` |
 | Calculadora | `math`, `percent`, `change` |
-| Sistema | `system_status`, `open`, `hands_free` |
 
-Cada tool declara parámetros, query JSON e implementación. La denominación de un
-billete es un resultado de `inspect_money`, no una tool separada: una tool por
-denominación duplicaría la misma capacidad siete veces.
+Cada tool declara parámetros, query JSON, implementación y un resumen corto.
+La denominación de un billete es un resultado de `inspect_money`, no una tool
+separada.
 
-## Modelo
+## Router de intenciones
 
-El APK **no** incluye el LLM. La app descarga
-`LFM2.5-1.2B-Instruct-Q4_0.gguf` (695.751.488 bytes) desde Hugging Face y
-verifica su SHA-256 antes de cargarlo. El 350M queda retirado de esta etapa.
+- Modelo: `assets/intent_model.json` (TF-IDF de palabras + n-gramas de
+  caracteres, regresión logística).
+- Entrenamiento: `tools/intent/train_router.py`.
+- Loop de ASR real: `tools/intent/asr_loop.py` (gTTS → ffmpeg → Vosk small ES)
+  para aprender los errores del ASR.
+- Inferencia: `nlu/IntentRouter.kt`, Kotlin puro, sin ONNX, sin tokenizer.
+- Si la confianza o el margen son bajos, el router pide una aclaración y no
+  ejecuta una acción crítica.
 
 ## Requisitos
 
 - JDK 17
-- Android SDK 35, build-tools 35, platform-tools, emulator
-- NDK 28.1, CMake 3.22.1
+- Android SDK 35, build-tools 35, platform-tools
+- NDK 28.1, CMake 3.22.1 (solo para el módulo de visión)
 - Gradle 8.13 (wrapper incluido)
 
 ## Compilar
@@ -57,17 +69,7 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 cd android
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
 ```
-
-Para el APK release local:
-
-```bash
-./gradlew :app:assembleRelease
-```
-
-El release debe firmarse con una keystore propia antes de distribuirse. Para
-sideload se puede usar la debug key local, como en las pruebas del proyecto.
 
 ## Instalar
 
@@ -84,42 +86,40 @@ El paquete release es `com.juanvillota.eco`; el debug es
 ```bash
 cd android
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 ```
 
-La suite instrumentada incluye 25 mensajes de texto variados contra el modelo
-1.2B (`ConversationTextTest`). En el emulador es lenta porque el modelo corre
-en CPU; en el teléfono es la referencia real.
+La suite JVM cubre el router determinístico, el catálogo, los slots, los
+recordatorios, la billetera y la normalización de texto. Las pruebas de teléfono
+se hacen con `adb`/scrcpy sobre el Infinix.
 
 ## Assets y modelos
 
-Los binarios no se versionan. `scripts/fetch_deps.sh` clona llama.cpp y copia
-visión/Vosk desde el proyecto Python legado; el LLM se descarga desde la app.
-Para un clone limpio, define `SOURCE_MODELS` con la ruta de esos assets o
-colócalos en `models/vision` y `models/voice`.
+Los binarios no se versionan. Visión y Vosk se preparan con
+`scripts/fetch_deps.sh` o se copian desde `models/vision` y `models/voice`.
+El router se versiona como JSON pequeño y no requiere descarga.
 
 ## Privacidad
 
-Imágenes, audio y texto se procesan en el teléfono. La descarga del LLM es la
-única operación de red; no se envían fotos, audio ni conversaciones.
+Imágenes y audio se procesan en el teléfono. Solo clima y noticias consultan
+internet, enviando la ciudad o el tema; no se envían fotos, audio ni
+conversaciones.
 
 ## Estado
 
-Versión `0.0.1`. Validado en el AVD `eco` (Android 35, x86_64). La cámara,
-micrófono, flash y rendimiento reales deben validarse en el dispositivo
-objetivo (Infinix Note 40 Pro).
+Versión `0.0.1`. Probado en Infinix X6850 (Android 16, arm64-v8a) y en el AVD
+`eco` (Android 35, x86_64). El APK debug ronda los 90 MB.
 
 ## Estructura
 
 ```text
 android/app/src/main/java/com/juanvillota/eco/
-  core/       agente, tools, stores, números y tiempo
+  core/       agente, router determinístico, tools, stores, números y tiempo
+  nlu/        router de intenciones TF-IDF y trazas de tools
   vision/     ONNX de billetes
   speech/     Vosk, TTS, filtros de audio
-  llm/        llama.cpp y descarga del modelo
+  platform/   clima, noticias, diagnóstico y recordatorios
   ui/         Compose: Ahora, Avanzado y componentes
-docs/         diseño y verificación
+tools/intent/ dataset, aumento, ASR real, entrenamiento y evaluación
+docs/         diseño, plan y verificación
 scripts/      preparación de dependencias
-tools/        runner de QA
 ```
