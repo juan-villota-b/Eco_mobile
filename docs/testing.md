@@ -18,6 +18,25 @@ android/app/build/reports/tests/testDebugUnitTest/index.html
 android/app/build/test-results/testDebugUnitTest/
 ```
 
+## Matriz de frases en el teléfono
+
+`PhraseMatrixTest` usa el router real y ejecuta 5 grupos de frases sin UI:
+
+- críticas: hora, fecha, suma, porcentaje, vueltas, linterna, volumen, batería,
+  estado, ajustes, pantalla avanzada y ayuda;
+- billetera y gastos: abrir, agregar, gastar, saldo, lista, historial y total;
+- conteo: iniciar, total y terminar;
+- memoria y multi-orden;
+- recordatorios: crear y cancelar.
+
+Resultado en el Infinix: **5 tests, 0 fallos, 0 errores**, ~16 s.
+
+```bash
+cd android
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.juanvillota.eco.qa.PhraseMatrixTest
+```
+
 ## Prueba instrumentada de voz
 
 `SherpaTest` valida en el dispositivo:

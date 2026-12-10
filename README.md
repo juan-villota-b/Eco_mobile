@@ -92,7 +92,8 @@ Más detalle en [docs/privacy.md](docs/privacy.md).
 
 - Versión **1.0.0** (`versionCode 2`).
 - APK release firmado, probado en un Infinix X6850 (Android 16, arm64-v8a) y en el AVD `eco` (Android 35, x86_64).
-- Suite JVM: **142 tests, 0 fallos**.
+- Suite JVM: **142 tests, 0 fallos**. Matriz de frases en el Infinix: **5/5**.
+- APK release descargable en [Releases](https://github.com/juan-villota-b/Eco_mobile/releases/latest).
 - Voz validada con prueba instrumentada y micrófono; falta la evaluación con 30–50 comandos de la voz del usuario.
 
 ## Licencia
