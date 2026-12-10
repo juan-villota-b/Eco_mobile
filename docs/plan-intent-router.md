@@ -9,6 +9,11 @@ transcripciones reales de Vosk (`tools/intent/asr_loop.py`). El LLM y el módulo
 `:llama` fueron eliminados; el APK debug quedó en ~90 MB. Clima y noticias
 funcionan con Open-Meteo/Google News RSS y fallback sin conexión. El inspector
 de Avanzado muestra la entrada y salida de la última llamada de cada tool.
+**Etapa 4 (2026-12-10):** dataset grande de 95.522 ejemplos de train, 32 clases
+(incluye `memory`), multi-orden y held-out manual; baseline TF-IDF validado y
+candidato transformer listo para Kaggle. Ver
+[`docs/transformer-candidate.md`](transformer-candidate.md). **Pausa:** no se
+entrena ni se sube a Kaggle hasta aprobación.
 **Restricciones:** entrada solo texto (el ASR ya existe fuera de este router),
 sin entrenar ni fine-tunear modelos, entrega mañana, offline, Android/Kotlin.
 

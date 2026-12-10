@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from datasets import Dataset, load_dataset
+from datasets import load_dataset
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from transformers import (
     AutoModelForSequenceClassification,
@@ -175,7 +175,6 @@ def main() -> None:
         batched=True,
         remove_columns=["text", "id", "label", "label_id", "slots", "source", "base_id", "split"],
     )
-    tokenized = tokenized.rename_column("labels", "labels")
     tokenized.set_format("torch")
 
     counts = Counter(raw["train"]["labels"])
