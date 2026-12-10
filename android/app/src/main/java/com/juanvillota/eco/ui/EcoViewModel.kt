@@ -898,10 +898,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             "hands_free_stop" -> {
                 if (_state.value.handsFree) onHandsFreeToggle()
             }
-            "stop_audio" -> {
-                container.tts.stop()
-                container.asr.stop()
-            }
             "self_test" -> onSelfTest()
             "expense_add", "expense_total", "expense_list" -> Unit
             "help" -> Unit

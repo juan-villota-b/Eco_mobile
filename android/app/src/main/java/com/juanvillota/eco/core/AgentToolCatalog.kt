@@ -37,7 +37,7 @@ object AgentToolCatalog {
         ToolSpec(
             name = "time_now",
             title = "Hora y fecha",
-            description = "Consulta la hora o la fecha del reloj del teléfono. No usa internet.",
+            description = "Consulta la hora, la fecha o cuánto falta para una hora. No usa internet.",
             parameters = listOf(
                 ToolParameter("scope", "time|date", false, "Qué dato pedir; por defecto time."),
             ),
@@ -148,9 +148,9 @@ object AgentToolCatalog {
         ToolSpec(
             name = "reminder_cancel",
             title = "Cancelar recordatorio",
-            description = "Cancela los recordatorios que coincidan con una búsqueda.",
+            description = "Cancela uno, el último, todos, o cambia la hora de un recordatorio.",
             parameters = listOf(
-                ToolParameter("query", "texto", true, "Texto o nombre a cancelar."),
+                ToolParameter("query", "texto", false, "Texto o nombre a cancelar; vacío para el último o todos."),
             ),
             query = """{"tool":"reminder_cancel","args":{"query":"tomar agua"}}""",
             implementation = """AgentRoute("reminder_cancel") → ReminderStore.cancelMatching(query)""",
@@ -188,14 +188,14 @@ object AgentToolCatalog {
         ToolSpec(
             name = "count_start",
             title = "Iniciar conteo",
-            description = "Activa el conteo de billetes y enciende la cámara.",
+            description = "Inicia o reinicia el conteo de billetes y enciende la cámara.",
             query = """{"tool":"count_start","args":{}}""",
             implementation = """Ledger.start() + cámara""",
         ),
         ToolSpec(
             name = "count_add",
             title = "Contar un billete",
-            description = "Analiza el billete visible y lo agrega al conteo.",
+            description = "Agrega el billete visible, sigue contando o deshace el último billete.",
             query = """{"tool":"count_add","args":{}}""",
             implementation = """VisionPort.inspect() → Ledger.addManual()""",
         ),
@@ -376,7 +376,7 @@ object AgentToolCatalog {
 
     /** One-line "most important" summary shown when a tool is expanded. */
     fun hint(name: String): String = when (name) {
-        "time_now" -> "Devuelve la hora o la fecha del reloj; no usa internet."
+        "time_now" -> "Hora, fecha o cuánto falta para una hora; no usa internet."
         "help" -> "Lista lo que Eco puede hacer y da ejemplos cortos."
         "open" -> "Navega a una pantalla de Eco; no enciende la cámara."
         "repeat_last" -> "Repite la última respuesta sin volver a interpretar la orden."
@@ -388,12 +388,12 @@ object AgentToolCatalog {
         "reminder" -> "Recordatorio relativo en minutos; pide el tiempo si falta."
         "reminder_clock" -> "Recordatorio a una hora; entiende 'a las 6 y media'."
         "reminder_list" -> "Lista los pendientes sin leer textos largos."
-        "reminder_cancel" -> "Cancela por texto; si hay varios, pregunta cuál."
+        "reminder_cancel" -> "Cancela uno, el último, todos, o cambia la hora de un recordatorio."
         "torch" -> "Enciende o apaga la linterna; no es la cámara."
         "hands_free" -> "Activa o desactiva la escucha continua."
         "inspect_money" -> "Reconoce el billete visible; no hay OCR."
-        "count_start" -> "Enciende la cámara y arranca el conteo en cero."
-        "count_add" -> "Agrega el billete visible al conteo."
+        "count_start" -> "Inicia o reinicia el conteo; enciende la cámara."
+        "count_add" -> "Agrega, sigue o deshace el último billete del conteo."
         "count_stop" -> "Cierra el conteo y entrega el total."
         "count_total" -> "Total parcial sin cerrar el conteo."
         "wallet_open" -> "Registra el efectivo inicial del día."

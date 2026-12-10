@@ -179,12 +179,19 @@ class AgentEngine(
         action == "calc_sum" || action == "calc_math" -> "math"
         action == "calc_percent" -> "percent"
         action == "calc_change" -> "change"
-        action == "reminder_set" || action.startsWith("reminder_") -> "reminder"
+        action == "reminder_set" -> "reminder"
+        action == "reminder_list" -> "reminder_list"
+        action == "reminder_cancel" || action == "reminder_cancel_last" ||
+            action == "reminder_clear" || action == "reminder_reschedule" -> "reminder_cancel"
         action == "expense_add" -> "expense_add"
         action == "expense_total" -> "expense_total"
         action == "expense_list" -> "expense_list"
         action.startsWith("wallet_") -> action
-        action.startsWith("count_") || action.startsWith("ledger_") -> action
+        action == "count_start" || action == "ledger_reset" -> "count_start"
+        action == "count_add" || action == "count_continue" ||
+            action == "ledger_undo" -> "count_add"
+        action == "count_stop" -> "count_stop"
+        action == "count_total" -> "count_total"
         action == "inspect_money" -> "inspect_money"
         action == "torch_on" || action == "torch_off" -> "torch"
         action.startsWith("hands_free_") -> "hands_free"
@@ -202,15 +209,17 @@ class AgentEngine(
         "change" -> setOf("calc_change")
         "reminder", "reminder_clock" -> setOf("reminder_set")
         "reminder_list" -> setOf("reminder_list")
-        "reminder_cancel" -> setOf("reminder_cancel", "reminder_cancel_last", "reminder_clear")
+        "reminder_cancel" -> setOf(
+            "reminder_cancel", "reminder_cancel_last", "reminder_clear", "reminder_reschedule",
+        )
         "expense_add" -> setOf("expense_add")
         "expense_total" -> setOf("expense_total")
         "expense_list" -> setOf("expense_list")
         "wallet_open" -> setOf("wallet_open")
         "wallet_summary" -> setOf("wallet_summary")
         "wallet_reset" -> setOf("wallet_reset")
-        "count_start" -> setOf("count_start")
-        "count_add" -> setOf("count_add")
+        "count_start" -> setOf("count_start", "ledger_reset")
+        "count_add" -> setOf("count_add", "count_continue", "ledger_undo")
         "count_stop" -> setOf("count_stop")
         "count_total" -> setOf("count_total")
         "inspect_money" -> setOf("inspect_money")
@@ -315,10 +324,6 @@ class AgentEngine(
             "volume_control" -> return volumeControl(text)
             "weather" -> return weatherAnswer(text)
             "news" -> return newsAnswer(text)
-            "respond" -> return AgentResult(
-                "chat",
-                (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "No tengo una respuesta." },
-            )
             else -> return null
         }
         val result = execute(route, text, "router", now)
@@ -509,7 +514,6 @@ class AgentEngine(
                 "Activo manos libres. Di ${settings.snapshot().wakeWord} y luego tu orden.",
             )
             "hands_free_stop" -> AgentResult("hands_free_stop", "Desactivo manos libres.")
-            "stop_audio" -> AgentResult("stop_audio", "Detengo el audio.")
             "view_now" -> AgentResult("view_now", "Vuelvo al inicio.", navigate = Destination.NOW)
             "view_advanced" -> AgentResult(
                 "view_advanced",

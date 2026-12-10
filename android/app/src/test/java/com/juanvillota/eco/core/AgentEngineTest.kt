@@ -316,7 +316,6 @@ class AgentEngineTest {
         val h = harness()
         assertEquals("hands_free_start", h.engine.handle("Activa manos libres").action)
         assertEquals("hands_free_stop", h.engine.handle("Desactiva manos libres").action)
-        assertEquals("stop_audio", h.engine.handle("Detén el audio").action)
     }
 
     @Test
@@ -387,7 +386,6 @@ class AgentEngineTest {
             "borra los gastos de hoy" to "wallet_reset",
             "activa la escucha continua" to "hands_free_start",
             "deja de escuchar" to "hands_free_stop",
-            "detente" to "stop_audio",
             "cómo está el sistema" to "system_status",
             "qué compré hoy" to "expense_list",
             "compré almuerzo por 12 mil" to "expense_add",

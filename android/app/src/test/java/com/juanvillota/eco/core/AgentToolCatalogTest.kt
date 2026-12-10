@@ -17,6 +17,20 @@ class AgentToolCatalogTest {
     }
 
     @Test
+    fun everyToolHasDescriptionAndHint() {
+        val names = AgentToolCatalog.all.map { it.name }
+        assertEquals(names.size, names.toSet().size)
+        AgentToolCatalog.all.forEach { tool ->
+            assertTrue(tool.name, tool.description.isNotBlank())
+            assertTrue(tool.name, AgentToolCatalog.hint(tool.name).isNotBlank())
+            assertTrue(tool.name, tool.implementation.isNotBlank())
+        }
+        AgentToolCatalog.skills.forEach { skill ->
+            assertTrue(skill.id, skill.tools.isNotEmpty())
+        }
+    }
+
+    @Test
     fun catalogHasTheNewAccessibilityAndOnlineTools() {
         val names = AgentToolCatalog.all.map { it.name }.toSet()
         assertTrue("repeat_last" in names)

@@ -65,9 +65,6 @@ internal object AgentRouter {
             """[^.?!]*\b(manos\s+libres|escucha\s+continua)\b""" +
             """|\bdeja\s+de\s+escuchar\b""",
     )
-    private val stopAudioPattern = Regex(
-        """\b(deten|detener|detente|parar|calla|callate|silencio|para de hablar|para el audio)\b""",
-    )
     private val navigationPrefix = """\b(abre|abrir|muestra|mostrar|ve a|ir a|lleva a|vamos a)\b"""
 
     private val viewChatsPattern = Regex("""$navigationPrefix[^.?!]*\b(chats|historial|conversaciones)\b""")
@@ -221,7 +218,6 @@ internal object AgentRouter {
         if (torchOffPattern.containsMatchIn(folded)) return AgentRoute("torch_off")
         if (handsFreeStartPattern.containsMatchIn(folded)) return AgentRoute("hands_free_start")
         if (handsFreeStopPattern.containsMatchIn(folded)) return AgentRoute("hands_free_stop")
-        if (stopAudioPattern.containsMatchIn(folded)) return AgentRoute("stop_audio")
 
         if (viewChatsPattern.containsMatchIn(folded)) return AgentRoute("view_chats")
         if (viewMetricsPattern.containsMatchIn(folded)) return AgentRoute("view_metrics")
