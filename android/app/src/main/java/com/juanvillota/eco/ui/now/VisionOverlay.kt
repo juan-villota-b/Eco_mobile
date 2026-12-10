@@ -37,8 +37,8 @@ import kotlin.math.max
  * FILL_CENTER mapping of a normalized box (0..1, origin top-left, already in
  * the rotated analysis frame) onto the overlay view.
  *
- * The analyzer rotates frames to the display orientation, so the only missing
- * piece is the center crop: no extra rotation belongs here.
+ * The analyzer already rotated and center-cropped the frame to the visible
+ * viewfinder, so this is a plain FILL_CENTER mapping with no extra crop.
  */
 internal fun NormBox.toViewRect(view: Size, frameW: Int, frameH: Int): Rect {
     val fw = if (frameW > 0) frameW.toFloat() else 480f
@@ -52,51 +52,6 @@ internal fun NormBox.toViewRect(view: Size, frameW: Int, frameH: Int): Rect {
         right * fw * s + dx,
         bottom * fh * s + dy,
     )
-}
-
-/** The 2:1 note guide. Decorative: the readout repeats every detection. */
-@Composable
-fun GuideFrame(modifier: Modifier = Modifier) {
-    val palette = EcoColors
-    Canvas(modifier.fillMaxSize().clearAndSetSemantics { }) {
-        val guideWidth = size.width * NowDimens.GuideWidthFraction
-        val guideHeight = guideWidth / 2f
-        val left = (size.width - guideWidth) / 2f
-        val top = (size.height - guideHeight) / 2f
-        val radius = NowDimens.GuideRadius.toPx()
-        val guide = Rect(left, top, left + guideWidth, top + guideHeight)
-        drawRoundRect(
-            color = palette.paper.copy(alpha = 0.12f),
-            topLeft = guide.topLeft,
-            size = guide.size,
-            cornerRadius = CornerRadius(radius, radius),
-            style = Stroke(width = NowDimens.GuideStroke.toPx()),
-        )
-        val tickLength = NowDimens.GuideTickLength.toPx()
-        val tickStroke = NowDimens.GuideTickStroke.toPx()
-        val tickColor = palette.paper.copy(alpha = 0.20f)
-        val corners = listOf(
-            guide.topLeft to (1f to 1f),
-            guide.topRight to (-1f to 1f),
-            guide.bottomLeft to (1f to -1f),
-            guide.bottomRight to (-1f to -1f),
-        )
-        for ((corner, direction) in corners) {
-            val (sx, sy) = direction
-            drawLine(
-                color = tickColor,
-                start = corner,
-                end = Offset(corner.x + tickLength * sx, corner.y),
-                strokeWidth = tickStroke,
-            )
-            drawLine(
-                color = tickColor,
-                start = corner,
-                end = Offset(corner.x, corner.y + tickLength * sy),
-                strokeWidth = tickStroke,
-            )
-        }
-    }
 }
 
 /**

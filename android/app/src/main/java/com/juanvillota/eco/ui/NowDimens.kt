@@ -38,11 +38,6 @@ object NowDimens {
     val CameraOffHeight: Dp = 64.dp
     val CameraOffGlyph: Dp = 22.dp
     val BandControlTouch: Dp = 48.dp
-    val GuideWidthFraction: Float = 0.78f
-    val GuideRadius: Dp = 8.dp
-    val GuideStroke: Dp = 1.dp
-    val GuideTickLength: Dp = 14.dp
-    val GuideTickStroke: Dp = 1.5.dp
     val BoxRadius: Dp = 6.dp
     val BoxStroke: Dp = 2.dp
     val BoxGlowStroke: Dp = 6.dp

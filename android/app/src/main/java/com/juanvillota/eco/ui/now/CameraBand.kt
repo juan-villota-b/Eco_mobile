@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -79,15 +80,16 @@ import com.juanvillota.eco.ui.formatMs
 import com.juanvillota.eco.ui.formatPercent
 import com.juanvillota.eco.ui.formatPesos
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * The camera band: a 2:1 viewfinder over live CameraX frames with the sensor
- * record underneath. It owns the camera binding (moved out of NowScreen), the
- * torch, the expand state and the accessible detection summary.
+ * The camera band: a viewfinder over live CameraX frames with the sensor record
+ * underneath. It owns the camera binding (moved out of NowScreen), the torch,
+ * the expand state and the accessible detection summary.
  */
 @Composable
 fun CameraBand(
@@ -234,10 +236,15 @@ private fun LiveBand(
         }
     }
     val fps = if (state.settings.lowPower) 2 else state.settings.cameraFps
+    var previewAspect by remember { mutableStateOf(0f) }
+    val currentAspect = rememberUpdatedState(previewAspect)
     val frameCallback = rememberUpdatedState(actions::onCameraFrame)
     val errorCallback = rememberUpdatedState(actions::onCameraError)
     val analyzer = remember(fps) {
-        CameraFrameAnalyzer(fps = fps) { bitmap -> frameCallback.value(bitmap) }
+        CameraFrameAnalyzer(
+            fps = fps,
+            aspectRatio = { currentAspect.value },
+        ) { bitmap -> frameCallback.value(bitmap) }
     }
     val executor = remember { Executors.newSingleThreadExecutor() }
     var camera by remember { mutableStateOf<Camera?>(null) }
@@ -271,8 +278,6 @@ private fun LiveBand(
         }
 
         try {
-            val preview = androidx.camera.core.Preview.Builder().build()
-            preview.setSurfaceProvider(previewView.surfaceProvider)
             val resolutionSelector = ResolutionSelector.Builder()
                 .setResolutionStrategy(
                     ResolutionStrategy(
@@ -281,6 +286,10 @@ private fun LiveBand(
                     ),
                 )
                 .build()
+            val preview = androidx.camera.core.Preview.Builder()
+                .setResolutionSelector(resolutionSelector)
+                .build()
+            preview.setSurfaceProvider(previewView.surfaceProvider)
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setResolutionSelector(resolutionSelector)
@@ -318,6 +327,11 @@ private fun LiveBand(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .onSizeChanged { size ->
+                    if (size.height > 0) {
+                        previewAspect = size.width.toFloat() / size.height
+                    }
+                }
                 .semantics { contentDescription = summary },
         ) {
             AndroidView(
@@ -327,7 +341,6 @@ private fun LiveBand(
                     .clip(RoundedCornerShape(NowDimens.BandRadius))
                     .clearAndSetSemantics { },
             )
-            GuideFrame()
             VisionOverlay(
                 detections = state.vision.detections,
                 candidates = state.vision.candidates,
@@ -493,9 +506,16 @@ private fun cameraSummary(state: UiState): String {
     return "$camera. $summary"
 }
 
-/** Converts camera frames to bitmaps at a bounded rate, off the main thread. */
+/**
+ * Converts camera frames to bitmaps at a bounded rate, off the main thread.
+ *
+ * The analysis frame is center-cropped to [aspectRatio] (the visible viewfinder
+ * box) so the model never sees bills outside the preview. Without this crop the
+ * detector can announce a bill that the user cannot see.
+ */
 private class CameraFrameAnalyzer(
     private val fps: Int,
+    private val aspectRatio: () -> Float,
     private val onFrame: (Bitmap) -> Unit,
 ) : ImageAnalysis.Analyzer {
     private var lastSentAtNanos = 0L
@@ -509,7 +529,7 @@ private class CameraFrameAnalyzer(
 
             val original = image.toBitmap()
             val degrees = image.imageInfo.rotationDegrees
-            val frame = if (degrees == 0) {
+            val oriented = if (degrees == 0) {
                 original
             } else {
                 val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
@@ -525,11 +545,33 @@ private class CameraFrameAnalyzer(
                 if (rotated !== original) original.recycle()
                 rotated
             }
+            val frame = cropToAspect(oriented, aspectRatio())
+            if (frame !== oriented) oriented.recycle()
             onFrame(frame)
         } catch (_: Throwable) {
             // A single bad frame must not stop the analysis pipeline.
         } finally {
             image.close()
         }
+    }
+
+    private fun cropToAspect(source: Bitmap, aspect: Float): Bitmap {
+        if (aspect <= 0f || source.width <= 0 || source.height <= 0) return source
+        val sourceAspect = source.width.toFloat() / source.height
+        val cropWidth: Int
+        val cropHeight: Int
+        if (sourceAspect > aspect) {
+            cropHeight = source.height
+            cropWidth = (source.height * aspect).roundToInt()
+                .coerceIn(1, source.width)
+        } else {
+            cropWidth = source.width
+            cropHeight = (source.width / aspect).roundToInt()
+                .coerceIn(1, source.height)
+        }
+        if (cropWidth == source.width && cropHeight == source.height) return source
+        val left = (source.width - cropWidth) / 2
+        val top = (source.height - cropHeight) / 2
+        return Bitmap.createBitmap(source, left, top, cropWidth, cropHeight)
     }
 }
