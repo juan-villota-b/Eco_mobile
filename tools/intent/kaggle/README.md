@@ -11,12 +11,12 @@ Contenido actual:
 
 | Split | Filas |
 |---|---:|
-| train | 95.522 |
-| val | 2.378 |
-| test_clean | 1.231 |
-| test_asr | 7.007 |
-| test_numbers | 412 |
-| test_hard | 742 |
+| train | 95.337 |
+| val | 2.443 |
+| test_clean | 1.196 |
+| test_asr | 6.776 |
+| test_numbers | 260 |
+| test_hard | 771 |
 | heldout_clean | 320 |
 | heldout_asr | 960 |
 | test_multi | 2.000 |
@@ -28,11 +28,11 @@ el generador nunca vio: son la métrica honesta de generalización.
 
 | Test | Accuracy | Nota |
 |---|---:|---|
-| test_asr | 98,52 % | ASR simulado |
-| test_hard | 98,65 % | pares confundibles |
-| heldout_clean | 99,69 % | paráfrasis manuales |
-| heldout_asr | 99,48 % | paráfrasis + ASR |
-| test_multi | 95,60 % exact | splitter heurístico |
+| test_asr | 99,01 % | ASR simulado |
+| test_hard | 97,67 % | pares confundibles |
+| heldout_clean | 99,38 % | paráfrasis manuales |
+| heldout_asr | 99,58 % | paráfrasis + ASR |
+| test_multi | 93,40 % exact | splitter heurístico |
 
 El baseline es fuerte porque el dataset es sintético y las keywords son claras.
 El transformer debe mejorar sobre todo en ASR, pares difíciles y multi-orden.

@@ -128,10 +128,13 @@ def gen_volume(rng: random.Random) -> Sample:
     
         "pon el audio más alto", "sube el audio", "baja el audio", "audio al máximo", "quita el audio",]
     text = rng.choice(frames)
+    folded = text.lower()
     action = (
-        "unmute" if "quita" in text or "desactiva" in text
-        else "mute" if "silencio" in text or "mute" in text
-        else "up" if "sube" in text or "más" in text or "tope" in text or "súbele" in text
+        "unmute" if "quita el silencio" in folded or "desactiva el silencio" in folded
+        or "quita el mute" in folded
+        else "mute" if "silencio" in folded or "silencia" in folded or "mute" in folded
+        else "up" if "sube" in folded or "más" in folded or "tope" in folded
+        or "súbele" in folded or "alto" in folded
         else "down"
     )
     return Sample(_decorate(text, rng), "volume_control", {"action": action})
@@ -277,12 +280,13 @@ def gen_reminder_cancel(rng: random.Random) -> Sample:
         "cancela el recordatorio de {t}", "borra el último recordatorio",
         "quita todos los recordatorios", "cambia el recordatorio de {t} a las {h}",
         "mueve la alarma a las {h}", "reprograma el recordatorio de {t}",
+        "ya no me avises de eso", "no me avises más", "quita ese aviso",
+        "borra ese aviso", "cancela el aviso",
     ]
     frame = rng.choice(frames)
     text_out = frame.format(
         t=text,
-        h=rng.choice(["cinco", "seis", "siete", "ocho", "nueve", "diez", "once"
-        "ya no me avises de eso", "no me avises más", "quita ese aviso", "borra ese aviso", "cancela el aviso",]),
+        h=rng.choice(["cinco", "seis", "siete", "ocho", "nueve", "diez", "once"]),
     )
     return Sample(_decorate(text_out, rng), "reminder_cancel")
 
@@ -578,33 +582,40 @@ def gen_memory(rng: random.Random) -> Sample:
             "qué estábamos hablando", "resumen de la conversación", "de qué hablamos",
             "qué hemos hablado", "dime de qué trataba", "en qué quedamos",
             "qué llevamos hablando", "hazme un resumen de lo anterior",
-        
-        "¿qué te acabo de preguntar?", "memoria de la última respuesta", "resume lo que hemos hablado",
-        "¿me recuerdas la respuesta anterior?", "me recuerdas la respuesta", "recuérdame la respuesta anterior",],
+            "resume lo que hemos hablado",
+        ],
     }
+    fields["last_user"] += ["¿qué te acabo de preguntar?", "qué te acabo de decir"]
+    fields["last_answer"] += [
+        "¿me recuerdas la respuesta anterior?", "me recuerdas la respuesta",
+        "recuérdame la respuesta anterior", "memoria de la última respuesta",
+    ]
     field = rng.choice(list(fields))
     return Sample(_decorate(rng.choice(fields[field]), rng), "memory", {"field": field})
 
 
 def gen_chat(rng: random.Random) -> Sample:
-    text = rng.choice(CHAT_TEXTS)
+    extra = [
+        "¿cómo te va hoy?", "¿qué opinas del día de hoy?", "dime algo para animarme",
+        "quiero charlar un rato", "necesito compañía", "conversemos",
+    ]
+    text = rng.choice(CHAT_TEXTS + extra)
     if rng.random() < 0.5:
         text = rng.choice(["oye, ", "hola, ", "buenas, ", "disculpa, ", "vecino, "]) + text
     if rng.random() < 0.25:
-        text = text + rng.choice([" ¿sabes?", " ¿no?", " amigo", " por favor", " pues"
-        "¿cómo te va hoy?", "¿qué opinas del día de hoy?", "dime algo para animarme", "quiero charlar un rato", "necesito compañía", "conversemos",])
+        text = text + rng.choice([" ¿sabes?", " ¿no?", " amigo", " por favor", " pues"])
     return Sample(text, "chat")
 
 
 def gen_unknown(rng: random.Random) -> Sample:
-    text = rng.choice(UNKNOWN_TEXTS)
+    extra = ["abre la app del banco", "entra a la aplicación del banco"]
+    text = rng.choice(UNKNOWN_TEXTS + extra)
     if rng.random() < 0.5:
         text = rng.choice([
             "por favor, ", "oye, ", "disculpe, ", "vea, ", "mire, ",
         ]) + text
     if rng.random() < 0.2:
-        text = text + rng.choice([" por favor", " ahora", " rápido", " ¿sí?"
-        "abre la app del banco", "entra a la aplicación del banco",])
+        text = text + rng.choice([" por favor", " ahora", " rápido", " ¿sí?"])
     return Sample(text, "unknown")
 
 
