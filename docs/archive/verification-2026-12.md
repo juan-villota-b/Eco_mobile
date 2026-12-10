@@ -4,9 +4,8 @@
 > LFM2.5-350M. La versión actual y las secciones de cierre usan
 > **LFM2.5-1.2B-Instruct-Q4_0**; el 350M queda retirado.
 
-Fecha: 2026-12-09. Rama: `omos/android-qa`. Worktree:
-`.slim/worktrees/android-qa`. Estado validado: `main` integrado (core + UI +
-ML) con 95 tests JVM en verde.
+Fecha: 2026-12-09. Estado validado: `main` integrado (core + UI + ML) con 95
+tests JVM en verde.
 
 Esta verificación usa el APK integrado tal como está: no se modificó código de
 app, Gradle, manifest ni recursos. Todo el trabajo vive en
@@ -398,7 +397,7 @@ cd android
 El release se firma con `~/.android/debug.keystore` solo para sideload local;
 para distribución hay que configurar una clave de release propia.
 
-## Herramientas del agente y captura push-to-talk (2026-12-09 noche)
+## Herramientas del asistente y captura push-to-talk (2026-12-09 noche)
 
 ### Captura estrictamente mientras se sostiene
 
@@ -421,10 +420,10 @@ el Infinix.
 
 `AgentToolCatalog` es la fuente única de las herramientas: nombre, título,
 descripción, parámetros, consulta JSON de ejemplo e implementación interna.
-La pantalla **Avanzado → Herramientas del agente** muestra cada tool con:
+La pantalla **Avanzado → Herramientas del asistente** muestra cada tool con:
 
 - parámetros y tipo (`text`, `minutes`, `kind`, …);
-- la consulta que recibe el agente;
+- la consulta que recibe el asistente;
 - la ruta Kotlin que la ejecuta (`AgentRoute`, store o motor).
 
 El mismo catálogo construye el prompt del protocolo JSON del modelo. El chip
@@ -473,8 +472,8 @@ siendo determinísticos y exactos.
 ### Arquitectura de skills
 
 `AgentToolCatalog` ahora agrupa las tools en skills con una frase de cuándo
-usarlas. La pantalla **Avanzado → Herramientas del agente** muestra el mismo
-catálogo que lee el agente:
+usarlas. La pantalla **Avanzado → Herramientas del asistente** muestra el mismo
+catálogo que lee el asistente:
 
 | Skill | Tools |
 |---|---|
@@ -630,12 +629,12 @@ soltar vuelve a `Listo`. La transcripción con voz real se valida en el teléfon
 
 - Versión `0.0.1` (`versionCode 1`).
 - `README.md` nuevo con arquitectura, skills, build, tests, privacidad y límites.
-- `.gitignore` reescrito; `.slim/`, `qa-artifacts/`, builds, modelos, claves y
-  `dist/` quedan fuera de Git.
-- Rutas absolutas con nombre de usuario eliminadas de `AGENTS.md`, `plan.md` y
-  `scripts/fetch_deps.sh`.
+- `.gitignore` reescrito; `qa-artifacts/`, builds, modelos, claves y `dist/`
+  quedan fuera de Git.
+- Rutas absolutas con nombre de usuario eliminadas de la documentación y los
+  scripts.
 - `android/local.properties` eliminado.
-- Worktrees, artefactos de QA, `.cxx`, `build`, `vendor` y modelos locales
+- Espacio de trabajos, artefactos de QA, `.cxx`, `build`, `vendor` y modelos locales
   eliminados del árbol de trabajo; `scripts/fetch_deps.sh` los reconstruye.
 - APKs finales copiados a `dist/` (ignorado por Git) y documentados abajo.
 
@@ -650,7 +649,7 @@ El release usa la debug key local para sideload; para GitHub/distribución hay
 que firmarlo con una keystore propia.
 
 
-## LLM como agente: skills, tools y gramática (2026-12-09 final)
+## LLM como asistente: skills, tools y gramática (2026-12-09 final)
 
 Se eliminó el enrutador determinista del camino normal. Con el modelo 1.2B
 cargado, **todo texto escrito o dictado pasa al LLM**. El LLM elige una skill,
@@ -680,7 +679,7 @@ solo queda como emergencia cuando no hay modelo cargado (tests/offline).
 
 Se agregó un botón de **Ajustes** (llave/sliders) en la cabecera, además del
 gesto oculto de 5 toques. Abre Avanzado con Ajustes, Modelos, Herramientas del
-agente, Billetera, Recordatorios, Historial y Diagnóstico.
+asistente, Billetera, Recordatorios, Historial y Diagnóstico.
 
 ### Modelo ausente
 

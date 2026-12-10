@@ -9,7 +9,7 @@ imágenes o conversaciones a un servidor.
 |---|---|---|
 | Video de cámara | ONNX local | No |
 | Audio del micrófono | Moonshine + sherpa-onnx local | No |
-| Texto de la conversación | Router y agente locales | No |
+| Texto de la conversación | Router y asistente locales | No |
 | Gastos, billetera, conteo | JSON en `filesDir` | No |
 | Recordatorios | `AlarmManager` local | No |
 | Chats y métricas | JSON local | No |

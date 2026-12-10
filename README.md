@@ -14,7 +14,7 @@ críticas con código determinístico. No hay OCR ni LLM generativo en el teléf
   manos libres.
 - **Router local**: TF-IDF + regresión logística, 32 clases, 5,2 MB; si duda,
   pregunta. Suite JVM: 142 tests.
-- **Agente determinístico**: hora, conteo, billetera, gastos, recordatorios,
+- **Asistente determinístico**: hora, conteo, billetera, gastos, recordatorios,
   alarmas, temporizadores, vueltas, porcentajes, linterna y volumen.
 - **Memoria**: última pregunta, última respuesta, último gasto o resumen.
 - **Multi-orden**: “dime la hora y anota cinco mil en taxi”.
@@ -90,7 +90,7 @@ tema. No hay cuentas, analytics ni telemetría. Ver [privacy.md](docs/privacy.md
 
 ```text
 android/app/src/main/java/com/juanvillota/eco/
-  core/       agente, router determinístico, stores, números y tiempo
+  core/       asistente, router determinístico, stores, números y tiempo
   nlu/        router TF-IDF y features
   vision/     detector y clasificador ONNX
   speech/     Moonshine/sherpa-onnx, TTS, filtros de audio

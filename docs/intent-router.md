@@ -23,7 +23,7 @@ tool ejecutar; los argumentos y el resultado los produce código determinístico
 | Clasificador | regresión logística (`SGDClassifier`, `log_loss`) |
 | Inferencia | Kotlin puro, sin ONNX ni tokenizer externo |
 
-Si la confianza o el margen entre las dos mejores clases son bajos, el agente
+Si la confianza o el margen entre las dos mejores clases son bajos, el asistente
 pide una aclaración. Las tools críticas tienen además una ruta determinística
 que se ejecuta antes del modelo.
 

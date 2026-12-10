@@ -5,7 +5,7 @@
 - Visión de billetes ONNX sin OCR, con recorte al visor y sin guía central.
 - Voz offline con Moonshine Base ES + sherpa-onnx + Silero VAD.
 - Router TF-IDF de 32 clases, 18.000 features y 5,2 MB.
-- Agente determinístico: hora, conteo, billetera, gastos, recordatorios,
+- Asistente determinístico: hora, conteo, billetera, gastos, recordatorios,
   vueltas, porcentajes, linterna y volumen.
 - Memoria de la última pregunta/respuesta/gasto y resumen.
 - Multi-orden con splitter que respeta números y horas.

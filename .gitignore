@@ -32,9 +32,6 @@ data/intent*/
 tools/intent/models/
 tools/intent/.asr_cache/
 
-# Estado de agentes y worktrees
-.slim/
-
 # Runtime y datos locales
 *.log
 *.tmp
@@ -56,6 +53,13 @@ dist/
 *.key
 secrets/
 .credentials/
+
+# Herramientas de agentes (fuera del proyecto)
+.opencode/
+.agents/
+.slim/
+AGENTS.md
+opencode.jsonc
 
 # Python
 __pycache__/

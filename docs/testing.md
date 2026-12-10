@@ -2,7 +2,7 @@
 
 ## Suite JVM
 
-Cubre el agente, el router determinístico, el catálogo de tools, los slots, los
+Cubre el asistente, el router determinístico, el catálogo de tools, los slots, los
 recordatorios, la billetera, el splitter de multi-orden, los números y el tiempo.
 Estado actual: **142 tests, 0 fallos, 0 errores**.
 
@@ -43,7 +43,7 @@ tests=1 failures=0 errors=0 time=8.227 s
 
 La app release se instaló y el modelo cargó en `com.juanvillota.eco`. El camino
 de micrófono se probó reproduciendo el audio del modelo cerca del teléfono: la
-transcripción llegó al agente y ejecutó una tool. Es una prueba de integración,
+transcripción llegó al asistente y ejecutó una tool. Es una prueba de integración,
 no un benchmark de precisión.
 
 ## Pruebas manuales recomendadas

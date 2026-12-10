@@ -52,7 +52,7 @@ OfflineRecognizerConfig(
 ```
 
 Cada utterance se decodifica con un `OfflineStream` independiente. El texto
-sale con puntuación y mayúsculas; el agente lo normaliza después.
+sale con puntuación y mayúsculas; el asistente lo normaliza después.
 
 ## Evidencia en el Infinix
 

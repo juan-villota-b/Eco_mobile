@@ -41,7 +41,7 @@ código determinístico; el router de texto solo elige la herramienta.
   herramientas con su última entrada/salida.
 - Compose no toca stores, ONNX ni sherpa-onnx; consume contratos y `EcoActions`.
 
-### Agente (`core/`)
+### Asistente (`core/`)
 
 - `AgentEngine` resuelve pendientes, divide órdenes concatenadas, ejecuta tools y
   registra trazas.
@@ -108,7 +108,7 @@ lineal pequeño y las tools críticas no dependen de él.
 
 ```text
 android/app/src/main/java/com/juanvillota/eco/
-  core/       agente, router determinístico, stores, números y tiempo
+  core/       asistente, router determinístico, stores, números y tiempo
   nlu/        router TF-IDF, features y trazas
   vision/     detector y clasificador ONNX
   speech/     Moonshine/sherpa-onnx, TTS y filtros
