@@ -2,7 +2,9 @@ package com.juanvillota.eco.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +25,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,9 +33,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -49,6 +59,8 @@ import com.juanvillota.eco.contract.ModelFileUi
 import com.juanvillota.eco.contract.ModelsUi
 import com.juanvillota.eco.contract.ReminderUi
 import com.juanvillota.eco.contract.UiState
+import com.juanvillota.eco.core.AgentToolCatalog
+import com.juanvillota.eco.core.ToolSpec
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,6 +82,8 @@ fun AdvancedScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .testTag("advanced_screen")
             .imePadding(),
         contentPadding = PaddingValues(
@@ -84,6 +98,7 @@ fun AdvancedScreen(
         item { SettingsSection(state = state, actions = actions) }
         item { MetricsSection(metrics = state.metrics, lastAction = state.lastAction) }
         item { ModelsSection(state = state, actions = actions) }
+        item { ToolsSection() }
         item { RemindersSection(reminders = state.reminders, actions = actions) }
         item { HistorySection(chats = state.chats) }
         item { DiagnosticsSection(selfTest = state.selfTest, actions = actions) }
@@ -591,6 +606,150 @@ private fun llmStatusLabel(status: LlmStatus): String {
         LlmStatus.ERROR -> R.string.llm_status_error
     }
     return stringResource(res)
+}
+
+@Composable
+private fun ToolsSection() {
+    AdvancedSection(title = stringResource(R.string.advanced_tools_title)) {
+        Text(
+            text = stringResource(R.string.advanced_tools_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AgentToolCatalog.all.forEach { tool ->
+            ToolRow(tool = tool)
+        }
+    }
+}
+
+@Composable
+private fun ToolRow(tool: ToolSpec) {
+    var expanded by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("tool_" + tool.name),
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceVariant,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_wrench),
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.height(20.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tool.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        text = tool.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        if (expanded) {
+                            R.string.advanced_tools_collapse
+                        } else {
+                            R.string.advanced_tools_expand
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.primary,
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = 12.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = tool.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    if (tool.parameters.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.advanced_tools_parameters),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurface,
+                        )
+                        tool.parameters.forEach { parameter ->
+                            Text(
+                                text = buildString {
+                                    append(parameter.name)
+                                    append(": ")
+                                    append(parameter.type)
+                                    if (parameter.required) append(" · requerido")
+                                    if (parameter.description.isNotBlank()) {
+                                        append(" — ")
+                                        append(parameter.description)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    ToolCodeBlock(
+                        label = stringResource(R.string.advanced_tools_query),
+                        code = tool.query,
+                    )
+                    ToolCodeBlock(
+                        label = stringResource(R.string.advanced_tools_implementation),
+                        code = tool.implementation,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolCodeBlock(label: String, code: String) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurface,
+        )
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = scheme.surface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+        ) {
+            SelectionContainer {
+                Text(
+                    text = code,
+                    modifier = Modifier.padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

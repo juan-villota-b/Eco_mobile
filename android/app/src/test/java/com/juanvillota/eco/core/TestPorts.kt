@@ -25,6 +25,7 @@ internal class FakeVisionPort(
 internal class FakeLlmPort(
     private val answer: String?,
     override val ready: Boolean = true,
+    override val supportsTools: Boolean = false,
 ) : LlmPort {
     var calls: Int = 0
         private set

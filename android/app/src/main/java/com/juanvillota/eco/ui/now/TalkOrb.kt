@@ -81,7 +81,6 @@ fun TalkOrb(
     latched: Boolean,
     onLatchChange: (Boolean) -> Unit,
     onCancelArmedChange: (Boolean) -> Unit,
-    onTalkInteraction: () -> Unit,
     onCanceled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,7 +97,6 @@ fun TalkOrb(
     val listeningState = rememberUpdatedState(listening)
     val latchedState = rememberUpdatedState(latched)
     val actionsState = rememberUpdatedState(actions)
-    val interactionState = rememberUpdatedState(onTalkInteraction)
     val latchState = rememberUpdatedState(onLatchChange)
     val armedState = rememberUpdatedState(onCancelArmedChange)
     val canceledState = rememberUpdatedState(onCanceled)
@@ -164,7 +162,6 @@ fun TalkOrb(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        interactionState.value()
                         val startedAt = SystemClock.uptimeMillis()
                         val alreadyListening = listeningState.value || latchedState.value
                         pressed = true
@@ -243,21 +240,18 @@ fun TalkOrb(
                             actionsState.value.onTalkStop()
                             latchState.value(false)
                         } else {
-                            interactionState.value()
                             actionsState.value.onTalkStart()
                             latchState.value(true)
                         }
                         true
                     }
                     onLongClick(label = listenLabel) {
-                        interactionState.value()
                         if (!listeningState.value) actionsState.value.onTalkStart()
                         latchState.value(true)
                         true
                     }
                     customActions = listOf(
                         CustomAccessibilityAction(listenLabel) {
-                            interactionState.value()
                             if (!listeningState.value) actionsState.value.onTalkStart()
                             latchState.value(true)
                             true

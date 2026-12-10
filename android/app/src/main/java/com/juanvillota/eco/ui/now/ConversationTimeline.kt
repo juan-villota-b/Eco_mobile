@@ -48,10 +48,12 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -465,7 +467,7 @@ private fun EcoEntry(
     val palette = EcoColors
     val annotated = ecoTextWithAmounts(entry.text)
     val ruleAlpha = if (speaking) 1f else 0.85f
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -478,29 +480,70 @@ private fun EcoEntry(
                 } else {
                     Modifier
                 },
-            )
-            .drawBehind {
-                if (speaking) {
-                    drawRect(
-                        color = palette.amber.copy(alpha = 0.15f),
-                        topLeft = Offset(0f, 0f),
-                        size = Size(4.dp.toPx(), size.height),
-                    )
-                }
-                drawRect(
-                    color = palette.amber.copy(alpha = ruleAlpha),
-                    topLeft = Offset(0f, 0f),
-                    size = Size(NowDimens.EcoRuleWidth.toPx(), size.height),
+            ),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        entry.tool?.let { tool ->
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.ink800.copy(alpha = 0.72f))
+                    .border(1.dp, palette.hairline, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    painter = androidx.compose.ui.res.painterResource(com.juanvillota.eco.R.drawable.ic_wrench),
+                    contentDescription = null,
+                    tint = palette.amber.copy(alpha = 0.85f),
+                    modifier = Modifier.size(11.dp),
+                )
+                Text(
+                    text = "tool · $tool",
+                    style = EcoType.monoSmall,
+                    color = palette.paperMute,
+                    maxLines = 1,
                 )
             }
-            .padding(start = NowDimens.EcoRuleInset),
-    ) {
-        Text(
-            text = annotated,
-            modifier = Modifier.widthIn(max = NowDimens.EcoMaxWidth),
-            style = MaterialTheme.typography.bodyLarge,
-            color = palette.paper,
-        )
+        }
+        Box(
+            modifier = Modifier
+                .widthIn(max = NowDimens.EcoMaxWidth)
+                .clip(RoundedCornerShape(NowDimens.EcoSurfaceRadius))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            palette.amber.copy(alpha = if (speaking) 0.10f else 0.055f),
+                            palette.ink900.copy(alpha = 0.72f),
+                        ),
+                    ),
+                )
+                .border(
+                    width = 1.dp,
+                    color = palette.hairline,
+                    shape = RoundedCornerShape(NowDimens.EcoSurfaceRadius),
+                )
+                .drawBehind {
+                    drawRect(
+                        color = palette.amber.copy(alpha = ruleAlpha),
+                        topLeft = Offset(0f, 0f),
+                        size = Size(NowDimens.EcoRuleWidth.toPx(), size.height),
+                    )
+                }
+                .padding(
+                    start = NowDimens.EcoRuleInset,
+                    end = 12.dp,
+                    top = 10.dp,
+                    bottom = 10.dp,
+                ),
+        ) {
+            Text(
+                text = annotated,
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.paper,
+            )
+        }
     }
 }
 

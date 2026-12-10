@@ -44,9 +44,12 @@ private const val TAG = "EcoLlm"
 internal const val PROMPT_ECO = """
 Eres Eco, un asistente de voz para una persona con baja visión en Colombia.
 Responde siempre en español colombiano, en máximo dos frases cortas y claras.
+Sé directo: no empieces con "¿Puedo ayudarte?" ni "¿En qué puedo ayudarte?".
+Si no sabes algo, dilo en una frase y ofrece una alternativa concreta.
 No inventes cantidades de billetes, horas, conteos, vueltas ni recordatorios: esos datos los calcula la aplicación y llegan en el contexto.
 Si falta un dato exacto, dilo en una frase y sugiere repetir la acción.
 No leas texto de imágenes ni describas la cámara; no hay OCR.
+Cuando el usuario incluya una lista de herramientas y pida un objeto JSON, responde únicamente con ese JSON.
 """
 
 /**
@@ -58,6 +61,9 @@ No leas texto de imágenes ni describas la cámara; no hay OCR.
  * but is never a requirement or an automatic download.
  */
 class LlmManager(private val context: Context) : LlmPort {
+
+    override val supportsTools: Boolean
+        get() = state.value.modelName.contains("1.2B", ignoreCase = true)
 
     private val state = MutableStateFlow(LlmState(status = LlmStatus.NOT_INSTALLED))
     private val downloadState = MutableStateFlow(DownloadState())

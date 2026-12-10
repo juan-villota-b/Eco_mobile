@@ -75,7 +75,6 @@ fun TalkDock(
     cancelArmed: Boolean,
     onLatchChange: (Boolean) -> Unit,
     onCancelArmedChange: (Boolean) -> Unit,
-    onTalkInteraction: () -> Unit,
     onCanceled: () -> Unit,
     onOpenComposer: () -> Unit,
     onOpenTools: () -> Unit,
@@ -134,7 +133,6 @@ fun TalkDock(
                 latched = latched,
                 onLatchChange = onLatchChange,
                 onCancelArmedChange = onCancelArmedChange,
-                onTalkInteraction = onTalkInteraction,
                 onCanceled = onCanceled,
             )
             Row(

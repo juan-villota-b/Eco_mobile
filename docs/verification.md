@@ -393,3 +393,73 @@ cd android
 
 El release se firma con `~/.android/debug.keystore` solo para sideload local;
 para distribución hay que configurar una clave de release propia.
+
+## Herramientas del agente y captura push-to-talk (2026-12-09 noche)
+
+### Captura estrictamente mientras se sostiene
+
+`VoskAsr` ahora distingue dos modos:
+
+- **Push-to-talk** (`startListening(..., holdToTalk = true)`): si Vosk cierra un
+  segmento por una pausa mientras el botón sigue presionado, el texto se
+  acumula en `TranscriptAccumulator` y **no** se entrega como turno. Solo
+  `finish()` —al soltar— combina los segmentos y entrega una única transcripción
+  al ViewModel. Una pausa o un silencio ya no envía el mensaje antes de tiempo.
+- **Manos libres**: conserva el endpoint de Vosk y reinicia la escucha como
+  antes.
+
+Pruebas: `TranscriptAccumulatorTest` (3 casos). En emulador, con
+`motionevent DOWN` durante 5 s no aparece ningún mensaje nuevo; al hacer `UP`
+vuelve a `Listo` sin texto (no había voz). La captura real con voz se valida en
+el Infinix.
+
+### Catálogo de tools en Avanzado
+
+`AgentToolCatalog` es la fuente única de las herramientas: nombre, título,
+descripción, parámetros, consulta JSON de ejemplo e implementación interna.
+La pantalla **Avanzado → Herramientas del agente** muestra cada tool con:
+
+- parámetros y tipo (`text`, `minutes`, `kind`, …);
+- la consulta que recibe el agente;
+- la ruta Kotlin que la ejecuta (`AgentRoute`, store o motor).
+
+El mismo catálogo construye el prompt del protocolo JSON del modelo. El chip
+del chat ahora usa el ícono de llave inglesa y el texto `tool · nombre`
+(ej. `tool · system_time`).
+
+Con el 350M el planner local elige las tools exactas (hora, recordatorios,
+calculadora, gastos, conteo, visión); el modelo se usa para conversación. El
+protocolo de selección por LLM queda habilitado para modelos que lo soportan
+(`LlmPort.supportsTools`, hoy el 1.2B), porque el 350M devolvía JSON inválido y
+tardaba decenas de segundos en el emulador. Los resultados críticos siguen
+siendo determinísticos y exactos.
+
+### Cambios visuales
+
+- Cámara en **un solo modo grande** (288 dp de preview + 48 dp de lectura), sin
+  chevron de expandir/contraer; la conversación absorbe el espacio restante.
+- Wordmark con el logo de la app y tipografía sans bold; se retiró el serif del
+  título.
+- Mensajes de Eco con superficie tenue, regla ámbar y `tool · nombre`; se
+  eliminó la autocuración duplicada del timeline cuando ya hay mensajes.
+
+### Comandos y resultados
+
+```bash
+./gradlew :app:testDebugUnitTest --console=plain
+# exit 0 — 119 tests, 0 failures, 0 errors
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+# exit 0 — 15/15, 0 failed, 0 skipped
+./gradlew :app:lintDebug --console=plain
+# exit 0 — 0 errors
+./gradlew :app:assembleRelease --console=plain
+# exit 0
+```
+
+### APK de esta corrida
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.944.582 B | `cb74e3977d314af55a24c6a5945e886be91683f3fefe728c1614139c69f897a1` |
+| `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.289.475 B | `4c7694d187ff6df295e50f08e521e5f4c6fcf4a5746f3dd24bf3bb71e933f735` |

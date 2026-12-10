@@ -27,11 +27,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -69,12 +67,9 @@ fun NowScreen(
 ) {
     val palette = EcoColors
     val motion = EcoMotionTokens
-    val density = LocalDensity.current
-    val effectiveScale = state.settings.textScale * density.fontScale
     val listening = state.status == EcoStatus.LISTENING
 
     var sheet by remember { mutableStateOf(NowSheet.None) }
-    var cameraExpanded by rememberSaveable { mutableStateOf(false) }
     var latched by remember { mutableStateOf(false) }
     var cancelArmed by remember { mutableStateOf(false) }
     var localNotice by remember { mutableStateOf<String?>(null) }
@@ -89,7 +84,6 @@ fun NowScreen(
     ) {
         buildTimeline(state)
     }
-    val canExpand = effectiveScale <= 1.8f
 
     LaunchedEffect(state.status) {
         if (state.status != EcoStatus.LISTENING) {
@@ -133,9 +127,6 @@ fun NowScreen(
             CameraBand(
                 state = state,
                 actions = actions,
-                expanded = cameraExpanded,
-                canExpand = canExpand,
-                onExpandedChange = { cameraExpanded = it },
             )
             Box(modifier = Modifier.weight(1f)) {
                 ConversationTimeline(
@@ -167,17 +158,14 @@ fun NowScreen(
                 cancelArmed = cancelArmed,
                 onLatchChange = { latched = it },
                 onCancelArmedChange = { cancelArmed = it },
-                onTalkInteraction = { cameraExpanded = false },
                 onCanceled = {
                     latched = false
                     localNotice = canceledNotice
                 },
                 onOpenComposer = {
-                    cameraExpanded = false
                     sheet = NowSheet.Composer
                 },
                 onOpenTools = {
-                    cameraExpanded = false
                     sheet = NowSheet.Tools
                 },
             )

@@ -94,19 +94,16 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 fun CameraBand(
     state: UiState,
     actions: EcoActions,
-    expanded: Boolean,
-    canExpand: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = EcoColors
     val motion = EcoMotionTokens
     val live = state.cameraActive && state.permissions.camera
     val height by animateDpAsState(
-        targetValue = when {
-            !live -> NowDimens.CameraOffHeight
-            expanded && canExpand -> NowDimens.PreviewHeightExpanded + NowDimens.ReadoutHeight
-            else -> NowDimens.PreviewHeight + NowDimens.ReadoutHeight
+        targetValue = if (live) {
+            NowDimens.PreviewHeightExpanded + NowDimens.ReadoutHeight
+        } else {
+            NowDimens.CameraOffHeight
         },
         animationSpec = tween(
             durationMillis = motion.millis(NowDimens.ExpandMs),
@@ -130,9 +127,6 @@ fun CameraBand(
             live -> LiveBand(
                 state = state,
                 actions = actions,
-                expanded = expanded && canExpand,
-                canExpand = canExpand,
-                onExpandedChange = onExpandedChange,
             )
             !state.permissions.camera -> CameraPermissionRow(actions = actions)
             else -> CameraOffRow(actions = actions)
@@ -222,9 +216,6 @@ private fun CameraPermissionRow(actions: EcoActions) {
 private fun LiveBand(
     state: UiState,
     actions: EcoActions,
-    expanded: Boolean,
-    canExpand: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
 ) {
     val palette = EcoColors
     val context = LocalContext.current
@@ -364,9 +355,6 @@ private fun LiveBand(
             state = state,
             detection = detection,
             candidate = candidate,
-            expanded = expanded,
-            canExpand = canExpand,
-            onExpandedChange = onExpandedChange,
             torch = torch,
             onTorchToggle = { torch = !torch },
         )
@@ -378,14 +366,10 @@ private fun CameraReadout(
     state: UiState,
     detection: MoneyDetection?,
     candidate: MoneyDetection?,
-    expanded: Boolean,
-    canExpand: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     torch: Boolean,
     onTorchToggle: () -> Unit,
 ) {
     val palette = EcoColors
-    val motion = EcoMotionTokens
     val density = LocalDensity.current
     val effectiveScale = state.settings.textScale * density.fontScale
     val showTelemetry = effectiveScale <= 1.3f
@@ -404,11 +388,6 @@ private fun CameraReadout(
         !state.vision.modelReady -> stringResource(R.string.now_vision_unavailable)
         else -> ""
     }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(motion.millis(NowDimens.ExpandMs)),
-        label = "chevron",
-    )
 
     Row(
         modifier = Modifier
@@ -488,23 +467,6 @@ private fun CameraReadout(
                 tint = if (torch) palette.amber else palette.paperDim,
                 modifier = Modifier.size(22.dp),
             )
-        }
-        if (canExpand) {
-            IconButton(
-                onClick = { onExpandedChange(!expanded) },
-                modifier = Modifier.size(NowDimens.BandControlTouch),
-            ) {
-                Icon(
-                    imageVector = EcoGlyphs.ChevronDown,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.now_camera_collapse else R.string.now_camera_expand,
-                    ),
-                    tint = palette.paperDim,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .graphicsLayer { rotationZ = chevronRotation },
-                )
-            }
         }
     }
 }

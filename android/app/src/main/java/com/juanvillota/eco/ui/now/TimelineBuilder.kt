@@ -19,6 +19,7 @@ internal data class TimelineEntry(
     val confidence: Float? = null,
     val counting: Boolean = false,
     val draft: Boolean = false,
+    val tool: String? = null,
 ) {
     companion object {
         fun from(message: MessageUi): TimelineEntry = TimelineEntry(
@@ -29,6 +30,7 @@ internal data class TimelineEntry(
             denomination = message.denomination,
             confidence = message.confidence,
             counting = message.counting,
+            tool = message.tool,
         )
 
         fun synthetic(
@@ -61,23 +63,23 @@ internal fun buildTimeline(
 ): List<TimelineEntry> {
     val out = state.messages.map(TimelineEntry::from).toMutableList()
 
-    val listening = state.status == EcoStatus.LISTENING
-    if (!listening &&
-        state.transcript.isNotBlank() &&
-        out.lastTextFor(MessageRole.PERSON) != state.transcript.trim()
-    ) {
-        out += TimelineEntry.synthetic(MessageRole.PERSON, state.transcript.trim(), now)
-    }
-    if (state.answer.isNotBlank() &&
-        out.lastTextFor(MessageRole.ECO) != state.answer.trim()
-    ) {
-        out += TimelineEntry.synthetic(MessageRole.ECO, state.answer.trim(), now)
+    // The ViewModel is the producer of record now. Only fall back to the
+    // legacy answer/transcript fields on a completely empty timeline, so a
+    // live voice turn cannot appear twice while the state settles.
+    if (out.isEmpty() && state.status != EcoStatus.LISTENING) {
+        if (state.transcript.isNotBlank()) {
+            out += TimelineEntry.synthetic(MessageRole.PERSON, state.transcript.trim(), now)
+        }
+        if (state.answer.isNotBlank()) {
+            out += TimelineEntry.synthetic(MessageRole.ECO, state.answer.trim(), now)
+        }
     }
 
     val deduped = dedupeAdjacentWords(out)
 
     // Draft: the live transcript while listening, only if the final person
     // message is not already present.
+    val listening = state.status == EcoStatus.LISTENING
     val transcript = state.transcript.trim()
     if (listening && transcript.isNotBlank() && deduped.lastTextFor(MessageRole.PERSON) != transcript) {
         return deduped + TimelineEntry.synthetic(

@@ -103,7 +103,7 @@ internal object AgentRouter {
 
     private val reminderTriggerPattern = Regex(
         """\b(recuerdame|recordatorio|recordatorios|alarma|alarmas|temporizador""" +
-            """|programa(r)?|agenda(r)?|configura(r)?)\b""",
+            """|aviso|avisame|avisar|programa(r)?|agenda(r)?|configura(r)?)\b""",
     )
     private val reminderListPattern = Regex(
         """\b(que recordatorios|mis recordatorios|recordatorios (tengo|pendientes)""" +
@@ -118,7 +118,7 @@ internal object AgentRouter {
         """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves)\b""",
     )
     private val timePattern = Regex(
-        """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha)\b""",
+        """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha|reloj|marca el reloj|hora del sistema)\b""",
     )
     private val timeUntilPattern = Regex("""\b(cuanto falta|cuanto tiempo falta|falta mucho)\b""")
     private val percentPattern = Regex(

@@ -207,6 +207,13 @@
 
     <!-- Avanzado: modelos -->
     <string name="advanced_models_title">Modelos</string>
+    <string name="advanced_tools_title">Herramientas del agente</string>
+    <string name="advanced_tools_body">Funciones que Eco puede llamar. Cada una muestra los parámetros que recibe, su consulta y la ruta interna que la ejecuta.</string>
+    <string name="advanced_tools_parameters">Parámetros</string>
+    <string name="advanced_tools_query">Consulta</string>
+    <string name="advanced_tools_implementation">Implementación</string>
+    <string name="advanced_tools_expand">Ver detalles</string>
+    <string name="advanced_tools_collapse">Ocultar detalles</string>
     <string name="model_detector">Detector de billetes</string>
     <string name="model_classifier">Clasificador de billetes</string>
     <string name="model_vosk">Voz a texto (Vosk)</string>

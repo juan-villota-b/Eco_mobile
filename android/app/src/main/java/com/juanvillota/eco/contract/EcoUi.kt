@@ -117,6 +117,8 @@ data class MessageUi(
     val denomination: Int? = null,
     val confidence: Float? = null,
     val counting: Boolean = false,
+    /** Name of the tool the agent called for this turn, if any. */
+    val tool: String? = null,
 )
 
 /** Everything the Compose layer renders. Immutable and safe to diff. */

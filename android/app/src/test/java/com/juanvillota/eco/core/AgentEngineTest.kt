@@ -219,6 +219,43 @@ class AgentEngineTest {
     }
 
     @Test
+    fun usesLlmToolForTime() = runTest {
+        val llm = FakeLlmPort(
+            """{"tool":"time_now","args":{"scope":"time"}}""",
+            supportsTools = true,
+        )
+        val h = harness(llm = llm)
+        val result = h.engine.handle("Dime la hora actual por favor")
+        assertEquals("time", result.action)
+        assertEquals("time_now", result.meta["tool"])
+        assertTrue(result.spoken.contains("diez"))
+    }
+
+    @Test
+    fun usesLlmToolForReminder() = runTest {
+        val llm = FakeLlmPort(
+            """{"tool":"reminder","args":{"text":"tomar agua","minutes":10,"kind":"reminder"}}""",
+            supportsTools = true,
+        )
+        val h = harness(llm = llm)
+        val result = h.engine.handle("Quiero que me interrumpas en diez minutos para tomar agua")
+        assertEquals("reminder_set", result.action)
+        assertEquals("reminder", result.meta["tool"])
+        assertEquals(1, h.engine.pendingReminders().size)
+        assertEquals("tomar agua", h.engine.pendingReminders().first().text)
+    }
+
+    @Test
+    fun malformedToolJsonFallsBackWithoutShowingRawJson() = runTest {
+        val llm = FakeLlmPort("""{"tool":"camera","args":["on"]"}""", supportsTools = true)
+        val h = harness(llm = llm)
+        val result = h.engine.handle("Quiero que me interrumpas para tomar agua")
+        assertTrue(result.spoken.isNotBlank())
+        assertTrue(!result.spoken.contains("\"tool\""))
+        assertTrue(result.status == "fallback" || result.action == "chat")
+    }
+
+    @Test
     fun explainsMoneyInspectionWithoutVision() = runTest {
         val h = harness()
         val result = h.engine.handle("¿Qué billete tengo?")

@@ -18,6 +18,7 @@ object NowDimens {
 
     // Header
     val HeaderMinHeight: Dp = 56.dp
+    val HeaderLogo: Dp = 32.dp
     val WordmarkMinHeight: Dp = 48.dp
     val WordmarkGap: Dp = 2.dp
     val StatusPillHeight: Dp = 28.dp
@@ -61,6 +62,7 @@ object NowDimens {
     val PersonPaddingV: Dp = 9.dp
     val EcoMaxWidth: Dp = 334.dp
     val EcoRuleWidth: Dp = 2.dp
+    val EcoSurfaceRadius: Dp = 14.dp
     val EcoRuleInset: Dp = 12.dp
     val VisionMinHeight: Dp = 64.dp
     val VisionRadius: Dp = 12.dp

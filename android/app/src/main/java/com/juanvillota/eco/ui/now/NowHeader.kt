@@ -106,11 +106,23 @@ fun NowHeader(
                 },
             verticalArrangement = Arrangement.spacedBy(NowDimens.WordmarkGap),
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = EcoType.wordmark,
-                color = palette.paper,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(NowDimens.HeaderLogo)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = EcoType.wordmark,
+                    color = palette.paper,
+                )
+            }
             Text(
                 text = stringResource(R.string.now_local),
                 style = EcoType.localLabel,

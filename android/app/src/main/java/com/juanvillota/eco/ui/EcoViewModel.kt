@@ -110,7 +110,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             }
             val text = intent.getStringExtra(ReminderReceiver.EXTRA_TEXT).orEmpty()
             if (text.isNotBlank()) {
-                appendMessage(MessageRole.ECO, text)
+                appendMessage(MessageRole.ECO, text, tool = "reminder")
                 _state.update {
                     it.copy(
                         answer = text,
@@ -274,7 +274,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         scheduler.rescheduleAll()
         if (pendingTalk && hasMicrophone()) {
             pendingTalk = false
-            startListening()
+            startListening(holdToTalk = true)
             return
         }
         if (pendingCamera && hasCamera()) {
@@ -300,7 +300,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         refreshPermissions()
         if (pendingTalk && hasMicrophone()) {
             pendingTalk = false
-            startListening()
+            startListening(holdToTalk = true)
             return
         }
         if (pendingCamera && hasCamera()) {
@@ -314,7 +314,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     fun consumeOpenReminder(id: Int) {
         val text = container.reminders.pending().firstOrNull { it.id == id }?.text ?: return
-        appendMessage(MessageRole.ECO, text)
+        appendMessage(MessageRole.ECO, text, tool = "reminder")
         _state.update { it.copy(answer = text, snackbar = text) }
         speak(text)
     }
@@ -330,11 +330,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             return
         }
         if (_state.value.status == EcoStatus.LISTENING) {
-            container.asr.stop()
-            _state.update { it.copy(status = EcoStatus.READY, statusDetail = "Listo") }
+            container.asr.finish()
             return
         }
-        startListening()
+        startListening(holdToTalk = true)
     }
 
     override fun onTalkStart() {
@@ -345,7 +344,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         }
         if (_state.value.status == EcoStatus.LISTENING) return
         container.tts.stop()
-        startListening()
+        startListening(holdToTalk = true)
     }
 
     override fun onTalkStop() {
@@ -509,7 +508,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     vision = it.vision.copy(lastSample = sample),
                 )
             }
-            appendMessage(MessageRole.ECO, answer)
+            appendMessage(MessageRole.ECO, answer, tool = "vision")
             speak(answer)
         }
     }
@@ -521,7 +520,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             pendingCamera = true
             requestPermissions(arrayOf(Manifest.permission.CAMERA))
         }
-        appendMessage(MessageRole.SYSTEM, "Conteo iniciado.")
+        appendMessage(MessageRole.SYSTEM, "Conteo iniciado.", tool = "counter")
         speak("Conteo iniciado. Muéstrame un billete y lo cuento.")
     }
 
@@ -530,7 +529,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         _state.update { it.copy(count = update.toUi(), cameraActive = false) }
         val answer = "Conteo terminado: ${update.count} billetes, total ${update.total} pesos."
         _state.update { it.copy(answer = answer) }
-        appendMessage(MessageRole.ECO, answer)
+        appendMessage(MessageRole.ECO, answer, tool = "counter")
         speak(answer)
     }
 
@@ -555,21 +554,21 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onCountUndo() {
         val update = container.ledger.undo()
         _state.update { it.copy(count = update.toUi()) }
-        appendMessage(MessageRole.SYSTEM, "Quité el último billete.")
+        appendMessage(MessageRole.SYSTEM, "Quité el último billete.", tool = "counter")
         speak("Quité el último billete. Total ${update.total} pesos.")
     }
 
     override fun onCountReset() {
         val update = container.ledger.reset()
         _state.update { it.copy(count = update.toUi()) }
-        appendMessage(MessageRole.SYSTEM, "Conteo reiniciado.")
+        appendMessage(MessageRole.SYSTEM, "Conteo reiniciado.", tool = "counter")
         speak("Conteo reiniciado.")
     }
 
     override fun onCountTotal() {
         val update = container.ledger.snapshot()
         _state.update { it.copy(count = update.toUi(lastAdded = null)) }
-        appendMessage(MessageRole.SYSTEM, "Llevas ${update.count} billetes, total ${update.total} pesos.")
+        appendMessage(MessageRole.SYSTEM, "Llevas ${update.count} billetes, total ${update.total} pesos.", tool = "counter")
         speak("Llevas ${update.count} billetes, total ${update.total} pesos.")
     }
 
@@ -816,6 +815,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         denomination: Int? = null,
         confidence: Float? = null,
         counting: Boolean = false,
+        tool: String? = null,
     ) {
         val clean = text.trim()
         if (clean.isEmpty()) return
@@ -833,6 +833,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 denomination = denomination,
                 confidence = confidence,
                 counting = counting,
+                tool = tool,
             )
             current.copy(messages = next.takeLast(80))
         }
@@ -861,7 +862,11 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     )
                 }
             applyAgentResult(result, remindersBefore)
-            appendMessage(MessageRole.ECO, result.display.ifBlank { result.spoken })
+            appendMessage(
+                MessageRole.ECO,
+                result.display.ifBlank { result.spoken },
+                tool = result.meta["tool"],
+            )
             _state.update {
                 it.copy(
                     status = when {
@@ -988,6 +993,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     denomination = update.added,
                     confidence = result.detections.firstOrNull { it.denomination == update.added }?.confidence,
                     counting = true,
+                    tool = "counter",
                 )
                 if (_state.value.settings.announceDetections) {
                     speak("Agregué ${denominationToWords(update.added)}. Total ${update.total} pesos.")
@@ -1016,11 +1022,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             text = "Detecté un billete de ${denominationToWords(single.denomination)}",
             denomination = single.denomination,
             confidence = single.confidence,
+            tool = "vision",
         )
         speak("Veo un billete de ${denominationToWords(single.denomination)}.")
     }
 
-    private fun startListening() {
+    private fun startListening(holdToTalk: Boolean = false) {
         if (!hasMicrophone()) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
             return
@@ -1036,11 +1043,26 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             onResult = { text ->
                 viewModelScope.launch {
                     container.asr.stop()
-                    _state.update { it.copy(transcript = text) }
                     if (text.isBlank()) {
-                        _state.update { it.copy(status = EcoStatus.READY, statusDetail = "Listo") }
+                        _state.update {
+                            it.copy(
+                                transcript = "",
+                                status = EcoStatus.READY,
+                                statusDetail = "Listo",
+                            )
+                        }
                         scheduleHandsFreeRestart()
                     } else {
+                        // Move out of LISTENING before appending the final
+                        // person message so the draft cannot flash as a second
+                        // bubble while the turn settles.
+                        _state.update {
+                            it.copy(
+                                transcript = text,
+                                status = EcoStatus.THINKING,
+                                statusDetail = "Pensando",
+                            )
+                        }
                         handleText(text, source = "voice")
                     }
                 }
@@ -1057,6 +1079,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     scheduleHandsFreeRestart()
                 }
             },
+            holdToTalk = holdToTalk,
         )
         if (!started) {
             _state.update {

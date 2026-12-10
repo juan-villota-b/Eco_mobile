@@ -72,9 +72,10 @@ class AgentEngine(
                 "No pude completar esa orden. Intenta de nuevo con una frase corta.",
             )
         }
+        val finalResult = result.withToolName()
         val elapsed = (System.nanoTime() - started) / 1_000_000.0
-        record(result, clean, source, elapsed)
-        return result
+        record(finalResult, clean, source, elapsed)
+        return finalResult
     }
 
     fun countSnapshot(): CountUpdate = ledger.snapshot()
@@ -83,13 +84,192 @@ class AgentEngine(
 
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
         val route = resolveRoute(text, now)
-        if (route == null) {
-            if (AgentRouter.isImperativeWithoutRoute(text)) {
-                return AgentResult("none", COMMAND_HINT)
+        val port = llm
+        if (port != null && port.ready && port.supportsTools && route == null) {
+            val attempt = runCatching { agenticAttempt(port, text, now) }
+                .getOrElse { AgentAttempt.None }
+            when (attempt) {
+                is AgentAttempt.Tool -> {
+                    val result = executeTool(attempt.name, attempt.arguments, text, now)
+                    if (result != null) return result
+                }
+                is AgentAttempt.Answer -> return AgentResult("chat", attempt.text)
+                is AgentAttempt.Plain -> return AgentResult("chat", attempt.text)
+                AgentAttempt.None -> Unit
             }
-            return conversation(text)
         }
-        return execute(route, text, source, now)
+        if (route != null) return execute(route, text, source, now)
+        if (AgentRouter.isImperativeWithoutRoute(text)) {
+            return AgentResult("none", COMMAND_HINT)
+        }
+        return conversation(text)
+    }
+
+    /**
+     * One tool-selection turn. The model receives a tiny JSON protocol and the
+     * current date; a plain text reply is accepted only as conversation.
+     */
+    private suspend fun agenticAttempt(port: LlmPort, text: String, now: Long): AgentAttempt {
+        val iso = java.time.Instant.ofEpochMilli(now)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toString()
+        val raw = port.chat(AgentTooling.prompt(text, iso), maxTokens = 96) ?: return AgentAttempt.None
+        return AgentTooling.parse(raw)
+    }
+
+    private suspend fun executeTool(
+        name: String,
+        arguments: Map<String, Any>,
+        text: String,
+        now: Long,
+    ): AgentResult? {
+        val tool = name.trim().lowercase()
+        val route = when (tool) {
+            "time_now", "time" -> AgentRoute(
+                "time",
+                mapOf("scope" to ((arguments["scope"] as? String) ?: "time")),
+            )
+            "math" -> mathRoute(arguments) ?: return null
+            "percent" -> AgentRoute(
+                "calc_percent",
+                mapOf(
+                    "base" to (number(arguments["base"]) ?: return null),
+                    "rate" to (number(arguments["rate"]) ?: return null),
+                ),
+            )
+            "change" -> AgentRoute(
+                "calc_change",
+                mapOf(
+                    "paid" to (number(arguments["paid"]) ?: return null),
+                    "price" to (number(arguments["price"]) ?: return null),
+                ),
+            )
+            "reminder" -> reminderRoute(arguments, now) ?: return null
+            "reminder_clock" -> reminderClockRoute(arguments, now) ?: return null
+            "reminder_list" -> AgentRoute("reminder_list")
+            "reminder_cancel" -> AgentRoute(
+                "reminder_cancel",
+                mapOf("query" to ((arguments["query"] as? String).orEmpty())),
+            )
+            "expense_add" -> {
+                val amount = number(arguments["amount"]) ?: return null
+                AgentRoute(
+                    "expense_add",
+                    mapOf(
+                        "amount" to amount,
+                        "concept" to ((arguments["concept"] as? String) ?: "gasto"),
+                    ),
+                )
+            }
+            "expense_total" -> AgentRoute("expense_total")
+            "count_start" -> AgentRoute("count_start")
+            "count_stop" -> AgentRoute("count_stop")
+            "count_total" -> AgentRoute("count_total")
+            "count_add" -> AgentRoute("count_add")
+            "inspect_money" -> AgentRoute(
+                "inspect_money",
+                mapOf("expected" to ((arguments["expected"] as? String).orEmpty())),
+            )
+            "system_status" -> AgentRoute("system_status")
+            "camera" -> AgentRoute(if (arguments["on"] == true) "camera_start" else "camera_stop")
+            "hands_free" -> AgentRoute(
+                if (arguments["on"] == true) "hands_free_start" else "hands_free_stop",
+            )
+            "open" -> when ((arguments["screen"] as? String)?.lowercase()) {
+                "advanced" -> AgentRoute("view_advanced")
+                "now" -> AgentRoute("view_now")
+                "chats" -> AgentRoute("view_chats")
+                "metrics" -> AgentRoute("view_metrics")
+                "settings" -> AgentRoute("view_settings")
+                "help" -> AgentRoute("view_help")
+                else -> return null
+            }
+            "help" -> AgentRoute("help")
+            else -> return null
+        }
+        val result = execute(route, text, "llm", now)
+        return result.copy(meta = result.meta + ("tool" to name))
+    }
+
+    private fun mathRoute(arguments: Map<String, Any>): AgentRoute? {
+        val left = number(arguments["left"]) ?: return null
+        val right = number(arguments["right"]) ?: return null
+        val operator = (arguments["operator"] as? String)?.lowercase() ?: "add"
+        return when (operator) {
+            "add", "sum", "plus" -> AgentRoute("calc_sum", mapOf("amounts" to listOf(left, right)))
+            "sub", "minus", "rest" -> AgentRoute(
+                "calc_math",
+                mapOf("left" to left, "right" to right, "operator" to "sub"),
+            )
+            "mul", "times", "por" -> AgentRoute(
+                "calc_math",
+                mapOf("left" to left, "right" to right, "operator" to "mul"),
+            )
+            "div", "entre" -> AgentRoute(
+                "calc_math",
+                mapOf("left" to left, "right" to right, "operator" to "div"),
+            )
+            else -> null
+        }
+    }
+
+    private fun reminderRoute(arguments: Map<String, Any>, now: Long): AgentRoute? {
+        val dueAt = number(arguments["at"])
+            ?: number(arguments["minutes"])?.takeIf { it > 0 }?.let { minutes ->
+                now + minutes * 60_000L
+            }
+            ?: return null
+        val text = (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "Recordatorio" }
+        val kind = (arguments["kind"] as? String) ?: ReminderStore.KIND_REMINDER
+        return AgentRoute(
+            "reminder_set",
+            mapOf("due_at" to dueAt, "text" to text, "kind" to kind),
+        )
+    }
+
+    private fun reminderClockRoute(arguments: Map<String, Any>, now: Long): AgentRoute? {
+        val hour = number(arguments["hour"])?.toInt() ?: return null
+        val minute = number(arguments["minute"])?.toInt() ?: 0
+        if (hour !in 0..23 || minute !in 0..59) return null
+        val offset = number(arguments["day_offset"])?.toInt() ?: 0
+        val zone = java.time.ZoneId.systemDefault()
+        var due = java.time.Instant.ofEpochMilli(now)
+            .atZone(zone)
+            .toLocalDate()
+            .plusDays(offset.toLong())
+            .atTime(java.time.LocalTime.of(hour, minute))
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        if (due <= now) due += 86_400_000L
+        val text = (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "Recordatorio" }
+        val kind = (arguments["kind"] as? String) ?: ReminderStore.KIND_REMINDER
+        return AgentRoute(
+            "reminder_set",
+            mapOf("due_at" to due, "text" to text, "kind" to kind),
+        )
+    }
+
+    private fun number(value: Any?): Long? = when (value) {
+        is Number -> value.toLong()
+        is String -> value.trim().replace(".", "").replace(",", "").toLongOrNull()
+            ?: value.trim().replace(",", ".").toDoubleOrNull()?.toLong()
+        else -> null
+    }
+
+    private fun AgentResult.withToolName(): AgentResult {
+        if (meta["tool"] != null) return this
+        val tool = when {
+            action == "time" || action == "time_until" -> "system_time"
+            action.startsWith("calc_") -> "calculator"
+            action.startsWith("reminder_") -> "reminder"
+            action.startsWith("expense_") -> "expenses"
+            action.startsWith("count_") || action.startsWith("ledger_") -> "counter"
+            action == "inspect_money" -> "vision"
+            action == "system_status" -> "system_status"
+            else -> null
+        } ?: return this
+        return copy(meta = meta + ("tool" to tool))
     }
 
     private fun resolveRoute(text: String, now: Long): AgentRoute? {
@@ -538,15 +718,22 @@ class AgentEngine(
         val port = llm
         if (port != null && port.ready) {
             val answer = try {
-                port.chat(text)?.trim()
+                port.chat(text, maxTokens = 96)?.trim()
             } catch (_: Exception) {
                 null
             }
-            if (!answer.isNullOrEmpty()) {
+            if (!answer.isNullOrEmpty() && !looksLikeToolJson(answer)) {
                 return AgentResult("chat", answer)
             }
         }
         return AgentResult("none", FALLBACK_TEXT, status = "fallback")
+    }
+
+    /** A tiny model sometimes returns its JSON instructions as plain text. */
+    private fun looksLikeToolJson(text: String): Boolean {
+        val clean = text.trim()
+        if (clean.startsWith("{") || clean.startsWith("```")) return true
+        return clean.contains("\"tool\"") || clean.contains("\"answer\"")
     }
 
     private fun countSummary(update: CountUpdate, detail: Boolean): String {
@@ -604,6 +791,8 @@ class AgentEngine(
 
     companion object {
         private val COUNT_KEEP_ACTIONS = setOf("count_start", "count_total", "count_add")
+
+
 
         const val HELP_TEXT: String =
             "Puedo identificar un billete, contar billetes y llevar el total, anotar gastos, " +

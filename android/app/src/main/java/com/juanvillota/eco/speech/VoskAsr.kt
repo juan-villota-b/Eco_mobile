@@ -119,6 +119,7 @@ class VoskAsr(private val context: Context) {
         val onPartial: (String) -> Unit,
         val onResult: (String) -> Unit,
         val onError: (String) -> Unit,
+        val holdToTalk: Boolean,
     ) {
         @Volatile
         var cancelled = false
@@ -184,6 +185,7 @@ class VoskAsr(private val context: Context) {
         onPartial: (String) -> Unit,
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
+        holdToTalk: Boolean = false,
     ): Boolean {
         if (closed) return false
 
@@ -239,6 +241,7 @@ class VoskAsr(private val context: Context) {
                 onPartial = onPartial,
                 onResult = onResult,
                 onError = onError,
+                holdToTalk = holdToTalk,
             )
             val thread = Thread({ runCapture(session) }, "eco-asr-capture")
             session.thread = thread
@@ -330,6 +333,7 @@ class VoskAsr(private val context: Context) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
         val filters = AudioFilters(SAMPLE_RATE)
         val frame = ShortArray(FRAME_SAMPLES)
+        val transcript = TranscriptAccumulator()
         var endpoint = false
         var finalText: String? = null
         var failure: String? = null
@@ -355,6 +359,7 @@ class VoskAsr(private val context: Context) {
                 }
 
                 var detected = false
+                var detectedText: String? = null
                 var partial: String? = null
                 synchronized(recognizerLock) {
                     val active = recognizer
@@ -362,7 +367,9 @@ class VoskAsr(private val context: Context) {
                         failure = "el modelo de voz se cerró"
                     } else {
                         detected = active.acceptWaveForm(frame, read)
-                        if (!detected) {
+                        if (detected) {
+                            detectedText = parseText(active.result, "text")
+                        } else {
                             partial = parseText(active.partialResult, "partial")
                         }
                     }
@@ -375,6 +382,14 @@ class VoskAsr(private val context: Context) {
                 }
 
                 if (detected) {
+                    if (session.holdToTalk) {
+                        // A pause during a held push-to-talk must not become its
+                        // own turn: keep the segment and wait for the release.
+                        transcript.add(detectedText)
+                        lastPartialText = ""
+                        if (session.finishRequested) break
+                        continue
+                    }
                     endpoint = true
                     break
                 }
@@ -384,7 +399,7 @@ class VoskAsr(private val context: Context) {
             if (!session.cancelled && failure == null && session.finishRequested && !endpoint) {
                 // Push-to-talk release: consume whatever the recorder already
                 // buffered before asking for the final hypothesis.
-                endpoint = drainPending(session, filters, frame)
+                endpoint = drainPending(session, filters, frame, transcript)
             }
 
             if (!session.cancelled && failure == null) {
@@ -395,6 +410,9 @@ class VoskAsr(private val context: Context) {
                     } else {
                         parseText(if (endpoint) active.result else active.finalResult, "text")
                     }
+                }
+                if (session.holdToTalk) {
+                    finalText = transcript.combine(finalText)
                 }
             }
         } catch (error: Throwable) {
@@ -420,15 +438,28 @@ class VoskAsr(private val context: Context) {
         session: CaptureSession,
         filters: AudioFilters,
         frame: ShortArray,
+        transcript: TranscriptAccumulator,
     ): Boolean {
         while (!session.cancelled) {
             val read = session.record.read(frame, 0, frame.size, AudioRecord.READ_NON_BLOCKING)
             if (read <= 0) return false
             filters.process(frame, read)
-            val detected = synchronized(recognizerLock) {
-                recognizer?.acceptWaveForm(frame, read) ?: false
+            var detected = false
+            var detectedText: String? = null
+            synchronized(recognizerLock) {
+                val active = recognizer
+                if (active != null) {
+                    detected = active.acceptWaveForm(frame, read)
+                    if (detected) detectedText = parseText(active.result, "text")
+                }
             }
-            if (detected) return true
+            if (detected) {
+                if (session.holdToTalk) {
+                    transcript.add(detectedText)
+                    continue
+                }
+                return true
+            }
         }
         return false
     }

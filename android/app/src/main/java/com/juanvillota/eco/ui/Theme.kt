@@ -253,7 +253,13 @@ private fun ecoTypeTokens(textScale: Float): EcoTypeTokens {
         fontFeatureSettings = "tnum",
     )
     return EcoTypeTokens(
-        wordmark = serif(24, 28f).copy(letterSpacing = (-0.4f).sp),
+        wordmark = TextStyle(
+            fontSize = (22 * s).sp,
+            lineHeight = (26 * s).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            fontFamily = FontFamily.SansSerif,
+        ),
         localLabel = TextStyle(
             fontSize = (9 * s).sp,
             lineHeight = (11 * s).sp,

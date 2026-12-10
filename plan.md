@@ -3,9 +3,10 @@
 **Proyecto:** `/home/juan-david/Documentos/Semestre_VIII/Vision_mobile`  
 **Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
 UI y ML integrados en `main`; rediseño Intaglio de la pantalla Ahora
-(`docs/design/eco-ui-redesign.md`), 113 tests JVM y 15 tests instrumentados en
-verde; APK debug y release firmado para sideload verificados. Evidencia completa
-en [`docs/verification.md`](docs/verification.md).  
+(`docs/design/eco-ui-redesign.md`), catálogo de tools visible en Avanzado,
+119 tests JVM y 15 tests instrumentados en verde; APK debug y release firmado
+para sideload verificados. Evidencia completa en
+[`docs/verification.md`](docs/verification.md).  
 **Pendiente:** validación en el Infinix real (rendimiento, cámara, micrófono,
 batería/temperatura) y prueba opcional de LFM2.5-1.2B; el emulador no
 representa al teléfono.

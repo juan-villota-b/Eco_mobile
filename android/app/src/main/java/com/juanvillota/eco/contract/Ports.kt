@@ -24,6 +24,9 @@ interface VisionPort {
 interface LlmPort {
     val ready: Boolean
 
+    /** True when the loaded model is large enough to select tools reliably. */
+    val supportsTools: Boolean get() = false
+
     /** Generates a short Spanish answer, or null when the model is unavailable. */
     suspend fun chat(userText: String, maxTokens: Int = 160): String?
 }
