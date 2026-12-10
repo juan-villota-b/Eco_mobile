@@ -283,6 +283,16 @@ object AgentToolCatalog {
             query = """{"tool":"help","args":{}}""",
             implementation = """AgentRoute("help") → HELP_TEXT""",
         ),
+        ToolSpec(
+            name = "respond",
+            title = "Responder",
+            description = "Respuesta conversacional cuando no hace falta una tool de datos.",
+            parameters = listOf(
+                ToolParameter("text", "texto", true, "Respuesta breve en español."),
+            ),
+            query = """{"tool":"respond","args":{"text":"..."}}""",
+            implementation = """AgentResult("chat", text)""",
+        ),
     )
 
     /**
@@ -294,7 +304,7 @@ object AgentToolCatalog {
         SkillSpec(
             id = "asistente",
             name = "Asistente general",
-            whenToUse = "Conversación, hora, fecha, ayuda y navegación básica.",
+            whenToUse = "Hora, fecha, ayuda y navegación básica. No es para charla general.",
             tools = listOfNotNull(
                 byName("time_now"),
                 byName("help"),
@@ -364,6 +374,14 @@ object AgentToolCatalog {
                 byName("system_status"),
                 byName("open"),
                 byName("hands_free"),
+            ),
+        ),
+        SkillSpec(
+            id = "conversacion",
+            name = "Conversación general",
+            whenToUse = "Preguntas abiertas que NO piden datos de la app: hora, recordatorios, cámara, billetes, billetera o ajustes.",
+            tools = listOfNotNull(
+                byName("respond"),
             ),
         ),
     )

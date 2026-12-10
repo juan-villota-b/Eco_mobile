@@ -597,7 +597,7 @@ saludo, agujero negro y reciclaje.
 ./gradlew :app:connectedDebugAndroidTest --console=plain \
   -Pandroid.testInstrumentationRunnerArguments.class=com.juanvillota.eco.qa.ConversationTextTest \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
-# 25 tests, 0 failed, 0 skipped — BUILD SUCCESSFUL in 1m 49s
+# 25 tests, 0 failed, 0 skipped
 ```
 
 Ejemplos reales del log:
@@ -609,7 +609,7 @@ Ejemplos reales del log:
 - Ingeniero electrónico → “trabaja con dispositivos electrónicos… diseñar,
   construir y mantener circuitos…”
 
-La suite completa integrada dio **40/40 tests, 0 failed, 0 skipped** (15 de
+La suite completa integrada dio **41/41 tests, 0 failed, 0 skipped** (16 de
 UI/integración + 25 de conversación) en 2m 37s.
 
 ### Push-to-talk definitivo
@@ -642,8 +642,58 @@ soltar vuelve a `Listo`. La transcripción con voz real se valida en el teléfon
 
 | APK | Tamaño | SHA-256 |
 |---|---:|---|
-| `dist/eco-0.0.1-debug.apk` | 180.138.800 B | `f2fad7601c2a6a9e75bdb47fb89529427d6117d4e45c0f05b49ccd00d708cd85` |
-| `dist/eco-0.0.1-release.apk` | 163.293.571 B | `889c36d009c413844acec252b543b758f470083df33417d5daa3ada9ad155dfe` |
+| `dist/eco-0.0.1-debug.apk` | 180.866.654 B | `573343d3aa2386beb160153ca40db318b406274d0269767a65aff97bdd8f4dc3` |
+| `dist/eco-0.0.1-release.apk` | 163.305.859 B | `86b8509686388395e34d9c9ac4d84801bad29d35bf2add569e99920722351177` |
 
 El release usa la debug key local para sideload; para GitHub/distribución hay
 que firmarlo con una keystore propia.
+
+
+## LLM como agente: skills, tools y gramática (2026-12-09 final)
+
+Se eliminó el enrutador determinista del camino normal. Con el modelo 1.2B
+cargado, **todo texto escrito o dictado pasa al LLM**. El LLM elige una skill,
+luego una tool, y la tool ejecuta el código determinista. El enrutador local
+solo queda como emergencia cuando no hay modelo cargado (tests/offline).
+
+### Protocolo
+
+1. El prompt de skill lista las 8 skills y su `whenToUse`; la generación está
+   limitada por una gramática GBNF que obliga a `{"skill":"id"}`.
+2. El prompt de tool lista solo las tools de esa skill; otra gramática obliga a
+   `{"tool":"nombre","args":{...}}`.
+3. La tool se ejecuta en Kotlin; el chip del chat muestra `tool · nombre`.
+4. La skill `conversacion` tiene la tool `respond`; así una charla abierta
+   también es una llamada de herramienta y no un texto libre fuera del protocolo.
+
+### Verificación real con 1.2B
+
+- `¿Qué hora es?` → skill `asistente` → tool `time_now` → “Son las nueve y
+  treinta y cinco de la noche.” Chip `tool · time_now`.
+- La generación está forzada por gramática; el modelo ya no puede devolver JSON
+  inválido.
+- El emulador tarda ~85 s por turno de tool (CPU x86_64, 2.5 GB) y puede abortar
+  por presión de memoria; no representa al Infinix de 8 GB.
+
+### Settings visible
+
+Se agregó un botón de **Ajustes** (llave/sliders) en la cabecera, además del
+gesto oculto de 5 toques. Abre Avanzado con Ajustes, Modelos, Herramientas del
+agente, Billetera, Recordatorios, Historial y Diagnóstico.
+
+### Modelo ausente
+
+Se retiró el texto enlatado “Puedo identificar billetes…”. Si el 1.2B no está
+cargado:
+
+- la tira del dock muestra `Modelo no cargado · Avanzado → Modelos`;
+- una pregunta abierta responde que falta cargar el modelo, sin fingir una
+  respuesta;
+- los comandos críticos siguen funcionando en modo offline de emergencia.
+
+### Suite final
+
+- 129 tests JVM, 0 fallos.
+- 41 tests instrumentados (16 UI/integración + 25 conversación), 0 fallos.
+- Lint 0 errores.
+- APK final 0.0.1 instalado y abierto sin crash; botón Ajustes verificado.

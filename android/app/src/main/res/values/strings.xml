@@ -24,6 +24,7 @@
     <string name="now_slide_cancel">Suelta para cancelar</string>
     <string name="now_canceled">Cancelé la escucha</string>
     <string name="now_latched">Escuchando. Toca el botón para terminar.</string>
+    <string name="now_model_missing">Modelo no cargado · Avanzado → Modelos</string>
     <string name="now_max_duration">Máximo 60 segundos</string>
     <string name="now_thinking_active">Pensando…</string>
     <string name="now_thinking_slow">Esto puede tardar un poco.</string>

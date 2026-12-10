@@ -4,7 +4,7 @@
 **Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
 UI y ML integrados en `main`; rediseño Intaglio de la pantalla Ahora
 (`docs/design/eco-ui-redesign.md`), catálogo de skills/tools visible en Avanzado
-y billetera diaria con efectivo, compras y saldo; modelo 1.2B-Instruct, 126 tests JVM y 40 tests instrumentados en verde; APK debug y release firmado para sideload verificados.
+y billetera diaria con efectivo, compras y saldo; modelo 1.2B-Instruct, 129 tests JVM y 41 tests instrumentados en verde; APK debug y release firmado para sideload verificados.
 Evidencia completa en [`docs/verification.md`](docs/verification.md).  
 **Pendiente:** validación en el Infinix real (rendimiento, cámara, micrófono,
 batería/temperatura) con LFM2.5-1.2B; el emulador no representa al teléfono.

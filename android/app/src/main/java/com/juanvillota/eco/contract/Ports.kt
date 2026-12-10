@@ -29,4 +29,14 @@ interface LlmPort {
 
     /** Generates a short Spanish answer, or null when the model is unavailable. */
     suspend fun chat(userText: String, maxTokens: Int = 160): String?
+
+    /**
+     * Generates a reply constrained to [grammar] (GBNF). Ports that cannot
+     * constrain decoding fall back to a plain chat.
+     */
+    suspend fun chatWithGrammar(
+        userText: String,
+        grammar: String?,
+        maxTokens: Int = 160,
+    ): String? = chat(userText, maxTokens)
 }

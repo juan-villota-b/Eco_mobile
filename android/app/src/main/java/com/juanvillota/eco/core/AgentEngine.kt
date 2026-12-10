@@ -83,11 +83,17 @@ class AgentEngine(
     fun pendingReminders(): List<Reminder> = reminders.pending()
 
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
-        val route = resolveRoute(text, now)
         val port = llm
-        if (port != null && port.ready && port.supportsTools && route == null &&
-            !AgentRouter.isConversational(text)
-        ) {
+        if (port == null) {
+            // Test/offline harness without an LLM: keep the deterministic routes.
+            return deterministicDispatch(text, source, now)
+        }
+        if (!port.ready) {
+            // Offline emergency: no model to choose tools. Critical commands
+            // still work deterministically; open conversation says what is missing.
+            return deterministicDispatch(text, source, now)
+        }
+        if (port.supportsTools) {
             val attempt = runCatching { agenticAttempt(port, text, now) }
                 .getOrElse { AgentAttempt.None }
             when (attempt) {
@@ -97,13 +103,17 @@ class AgentEngine(
                 }
                 is AgentAttempt.Answer -> return AgentResult("chat", attempt.text)
                 is AgentAttempt.Plain -> return AgentResult("chat", attempt.text)
+                is AgentAttempt.Skill -> Unit
                 AgentAttempt.None -> Unit
             }
         }
+        return conversation(text)
+    }
+
+    /** Only for tests/offline harnesses where no LLM instance exists. */
+    private suspend fun deterministicDispatch(text: String, source: String, now: Long): AgentResult {
+        val route = resolveRoute(text, now)
         if (route != null) return execute(route, text, source, now)
-        if (AgentRouter.isImperativeWithoutRoute(text)) {
-            return AgentResult("none", COMMAND_HINT)
-        }
         return conversation(text)
     }
 
@@ -115,7 +125,22 @@ class AgentEngine(
         val iso = java.time.Instant.ofEpochMilli(now)
             .atZone(java.time.ZoneId.systemDefault())
             .toString()
-        val raw = port.chat(AgentTooling.prompt(text, iso), maxTokens = 96) ?: return AgentAttempt.None
+        val first = AgentTooling.parse(
+            port.chatWithGrammar(
+                AgentTooling.skillPrompt(text, iso),
+                AgentTooling.skillGrammar(),
+                maxTokens = 24,
+            ),
+        )
+        if (first !is AgentAttempt.Skill) return first
+        val skill = AgentToolCatalog.skills.firstOrNull {
+            it.id.equals(first.id, ignoreCase = true)
+        } ?: return AgentAttempt.None
+        val raw = port.chatWithGrammar(
+            AgentTooling.toolPrompt(text, skill, iso),
+            AgentTooling.toolGrammar(skill),
+            maxTokens = 96,
+        ) ?: return AgentAttempt.None
         return AgentTooling.parse(raw)
     }
 
@@ -195,6 +220,10 @@ class AgentEngine(
                 else -> return null
             }
             "help" -> AgentRoute("help")
+            "respond" -> return AgentResult(
+                "chat",
+                (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "No tengo una respuesta." },
+            )
             else -> return null
         }
         val result = execute(route, text, "llm", now)
@@ -622,14 +651,27 @@ class AgentEngine(
         if (pending.isEmpty()) {
             return AgentResult("reminder_list", "No tienes recordatorios pendientes.")
         }
-        val parts = pending.take(5).joinToString("; ") {
-            "${it.kind} de ${it.text} ${SpanishTime.spokenDateTime(it.dueAt, now)}"
+        val next = pending.minBy { it.dueAt }
+        val label = if (pending.size == 1) "un recordatorio pendiente" else "${pending.size} recordatorios pendientes"
+        val kind = when (next.kind) {
+            ReminderStore.KIND_ALARM -> "una alarma"
+            ReminderStore.KIND_TIMER -> "un temporizador"
+            else -> "un recordatorio"
         }
-        return AgentResult("reminder_list", "Tienes $parts.")
+        val text = TextSupport.collapse(next.text).take(42).trimEnd()
+        val suffix = if (next.text.length > 42) "…" else ""
+        val whenText = SpanishTime.spokenDateTime(next.dueAt, now)
+        return AgentResult(
+            "reminder_list",
+            "Tienes $label. El próximo es $kind de $text$suffix, $whenText.",
+        )
     }
 
     private fun reminderCancel(arguments: Map<String, Any>): AgentResult {
         val query = (arguments["query"] as? String).orEmpty().trim()
+        if (query.lowercase() in CLEAR_ALL_WORDS) {
+            return reminderClear()
+        }
         val removed = reminders.cancelMatching(query)
         val answer = when {
             removed.isEmpty() && query.isNotEmpty() ->
@@ -659,10 +701,12 @@ class AgentEngine(
 
     private fun reminderClear(): AgentResult {
         val removed = reminders.clear()
-        return AgentResult(
-            "reminder_clear",
-            if (removed == 0) "No había recordatorios." else "Borré $removed recordatorios.",
-        )
+        val answer = when (removed) {
+            0 -> "No había recordatorios."
+            1 -> "Borré un recordatorio."
+            else -> "Borré $removed recordatorios."
+        }
+        return AgentResult("reminder_clear", answer)
     }
 
     private fun reminderReschedule(arguments: Map<String, Any>, now: Long): AgentResult {
@@ -788,24 +832,34 @@ class AgentEngine(
 
     private suspend fun conversation(text: String): AgentResult {
         val port = llm
-        if (port != null && port.ready) {
-            val answer = try {
-                port.chat(text, maxTokens = 96)?.trim()
-            } catch (_: Exception) {
-                null
-            }
-            if (!answer.isNullOrEmpty() && !looksLikeToolJson(answer)) {
-                return AgentResult("chat", answer)
+        if (port == null || !port.ready) {
+            return AgentResult(
+                "none",
+                "El modelo de conversación no está cargado. Ve a Avanzado, Modelos, y descarga y carga el 1.2B.",
+                status = "fallback",
+            )
+        }
+        val answer = try {
+            port.chat(text, maxTokens = 96)?.trim()
+        } catch (_: Exception) {
+            null
+        }
+        if (!answer.isNullOrEmpty()) {
+            return when (val attempt = AgentTooling.parse(answer)) {
+                is AgentAttempt.Answer -> AgentResult("chat", attempt.text)
+                is AgentAttempt.Plain -> AgentResult("chat", attempt.text)
+                else -> AgentResult(
+                    "none",
+                    "No pude responder esa pregunta. Intenta de nuevo con una frase más corta.",
+                    status = "fallback",
+                )
             }
         }
-        return AgentResult("none", FALLBACK_TEXT, status = "fallback")
-    }
-
-    /** A tiny model sometimes returns its JSON instructions as plain text. */
-    private fun looksLikeToolJson(text: String): Boolean {
-        val clean = text.trim()
-        if (clean.startsWith("{") || clean.startsWith("```")) return true
-        return clean.contains("\"tool\"") || clean.contains("\"answer\"")
+        return AgentResult(
+            "none",
+            "No pude responder esa pregunta. Intenta de nuevo con una frase más corta.",
+            status = "fallback",
+        )
     }
 
     private fun countSummary(update: CountUpdate, detail: Boolean): String {
@@ -863,6 +917,15 @@ class AgentEngine(
 
     companion object {
         private val COUNT_KEEP_ACTIONS = setOf("count_start", "count_total", "count_add")
+        private val CLEAR_ALL_WORDS = setOf(
+            "todo",
+            "todos",
+            "toda",
+            "todas",
+            "los",
+            "las",
+            "todo lo",
+        )
 
 
 
@@ -875,13 +938,6 @@ class AgentEngine(
                 "la mañana tomar agua."
 
         const val COMMAND_HINT: String =
-            "Puedo identificar billetes, contar, llevar gastos, calcular, poner recordatorios, " +
-                "alarmas y temporizadores, y decirte la hora. Dime la orden con una hora o un " +
-                "monto, por ejemplo: recuérdame a las cuatro y media tomar agua."
-
-        const val FALLBACK_TEXT: String =
-            "Puedo identificar billetes, contar dinero, calcular vueltas, anotar gastos, poner " +
-                "recordatorios y decirte la hora. Dime una orden corta, por ejemplo: ¿qué hora es? " +
-                "o empieza a contar."
+            "Dime la orden con una hora o un monto. Por ejemplo: recuérdame a las cuatro tomar agua."
     }
 }

@@ -219,6 +219,7 @@ private fun DockStrip(
     }
 
     val transcript = state.transcript.trim()
+    val modelMissing = !state.llm.state.isReady
     val line = when {
         !state.permissions.microphone -> stringResource(R.string.now_err_mic)
         state.status == EcoStatus.ERROR -> stringResource(R.string.now_err_listen)
@@ -232,6 +233,7 @@ private fun DockStrip(
             stringResource(R.string.now_thinking_active)
         }
         state.status == EcoStatus.SPEAKING -> stringResource(R.string.status_speaking)
+        modelMissing -> stringResource(R.string.now_model_missing)
         state.statusDetail.isNotBlank() &&
             state.statusDetail != stringResource(R.string.status_ready) -> state.statusDetail
         shortHint -> stringResource(R.string.now_hint_hold_short)
@@ -242,6 +244,7 @@ private fun DockStrip(
         state.status == EcoStatus.ERROR -> palette.danger
         cancelArmed -> palette.amber
         listening -> palette.paper
+        modelMissing -> palette.amber
         else -> palette.paperDim
     }
     val lineStyle = if (listening && transcript.isNotBlank()) {

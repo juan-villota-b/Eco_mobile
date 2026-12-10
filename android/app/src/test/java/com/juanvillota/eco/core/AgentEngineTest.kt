@@ -6,6 +6,7 @@ import com.juanvillota.eco.contract.VisionPort
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -185,6 +186,33 @@ class AgentEngineTest {
     }
 
     @Test
+    fun clearsEveryReminderWithNaturalPhrases() = runTest {
+        val h = harness()
+        h.engine.handle("Recuérdame a las 4 y media de la mañana tomar agua")
+        h.engine.handle("Recuérdame a las 5 de la tarde llamar a mamá")
+        assertEquals(2, h.engine.pendingReminders().size)
+
+        val cleared = h.engine.handle("quita todo recordatorios")
+        assertEquals("reminder_clear", cleared.action)
+        assertTrue(h.engine.pendingReminders().isEmpty())
+    }
+
+    @Test
+    fun reminderListSummarizesInsteadOfReadingGarbage() = runTest {
+        val h = harness()
+        val noisy = "ponme debo de ver el capitulo uno de juan pis ocho de la noche " +
+            "mañana a las ocho en punto de la mañana activa y quiero tienes que ver " +
+            "capitulo puta capitulo de la serie guam pis ver capitulo"
+        h.reminders.addAt(noisy, h.now + 60_000, ReminderStore.KIND_REMINDER)
+        val result = h.engine.handle("¿Qué recordatorios hay?")
+        assertEquals("reminder_list", result.action)
+        assertTrue(result.spoken.contains("un recordatorio pendiente"))
+        assertTrue(result.spoken.contains("próximo"))
+        assertTrue(result.spoken.length < 220)
+        assertFalse(result.spoken.contains(noisy))
+    }
+
+    @Test
     fun createsAlarmAndTimerKinds() = runTest {
         val h = harness()
         val alarm = h.engine.handle("Pon una alarma a las cinco de la tarde para llamar a mamá")
@@ -239,19 +267,27 @@ class AgentEngineTest {
         val result = h.engine.handle("Cuéntame algo sobre Bogotá")
         assertEquals("none", result.action)
         assertEquals("fallback", result.status)
-        assertTrue(result.spoken.contains("billetes"))
+        assertTrue(result.spoken.contains("modelo"))
+        assertTrue(result.spoken.contains("Avanzado"))
     }
 
     @Test
-    fun usesLlmOnlyForOpenConversation() = runTest {
+    fun usesLlmForOpenConversation() = runTest {
         val llm = FakeLlmPort("Bogotá es la capital de Colombia.")
         val h = harness(llm = llm)
         val result = h.engine.handle("Cuéntame algo sobre Bogotá")
         assertEquals("chat", result.action)
         assertEquals("Bogotá es la capital de Colombia.", result.spoken)
         assertEquals(1, llm.calls)
-        val critical = h.engine.handle("¿Qué hora es?")
-        assertEquals("time", critical.action)
+    }
+
+    @Test
+    fun readyLlmOwnsTheIntentEvenForTimeQuestions() = runTest {
+        val llm = FakeLlmPort("No tengo reloj, pero puedo intentarlo.")
+        val h = harness(llm = llm)
+        val result = h.engine.handle("¿Qué hora es?")
+        assertEquals("chat", result.action)
+        assertEquals("No tengo reloj, pero puedo intentarlo.", result.spoken)
         assertEquals(1, llm.calls)
     }
 
@@ -350,7 +386,10 @@ class AgentEngineTest {
 
     @Test
     fun reportsSystemStatusFromThePorts() = runTest {
-        val h = harness(vision = FakeVisionPort(visionOf(10_000)), llm = FakeLlmPort(null, ready = false))
+        val h = harness(
+            vision = FakeVisionPort(visionOf(10_000)),
+            llm = FakeLlmPort("""{"tool":"system_status","args":{}}""", supportsTools = true),
+        )
         val result = h.engine.handle("Estado del sistema")
         assertEquals("system_status", result.action)
         assertTrue(result.spoken.contains("visión"))

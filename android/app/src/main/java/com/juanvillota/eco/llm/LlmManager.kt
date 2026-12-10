@@ -37,19 +37,20 @@ import java.util.concurrent.atomic.AtomicReference
 private const val TAG = "EcoLlm"
 
 /**
- * System prompt for the local LFM2.5 model. The model only phrases an answer
- * in Colombian Spanish: money, time, counts and reminders are always computed
- * by the deterministic core and never chosen by the LLM.
+ * System prompt for the local LFM2.5 model. The model is the agent: it chooses
+ * a skill/tool and the tool executes the exact deterministic code.
  */
 internal const val PROMPT_ECO = """
 Eres Eco, un asistente de voz para una persona con baja visión en Colombia.
 Responde siempre en español colombiano, en máximo dos frases cortas y claras.
+Eres un agente con skills y tools. Si el mensaje incluye una lista de skills o
+tools, responde SIEMPRE con el objeto JSON exacto que se te pide y nada más:
+no saludes, no expliques y no contestes en texto libre.
 Sé directo: no empieces con "¿Puedo ayudarte?" ni "¿En qué puedo ayudarte?".
 Si no sabes algo, dilo en una frase y ofrece una alternativa concreta.
 No inventes cantidades de billetes, horas, conteos, vueltas ni recordatorios: esos datos los calcula la aplicación y llegan en el contexto.
 Si falta un dato exacto, dilo en una frase y sugiere repetir la acción.
 No leas texto de imágenes ni describas la cámara; no hay OCR.
-Cuando el usuario incluya una lista de herramientas y pida un objeto JSON, responde únicamente con ese JSON.
 """
 
 /**
@@ -319,11 +320,30 @@ class LlmManager(private val context: Context) : LlmPort {
      * model is unavailable, the answer is empty, or generation fails.
      */
     override suspend fun chat(userText: String, maxTokens: Int): String? = chatMutex.withLock {
+        generateLocked(userText, maxTokens)
+    }
+
+    override suspend fun chatWithGrammar(
+        userText: String,
+        grammar: String?,
+        maxTokens: Int,
+    ): String? = chatMutex.withLock {
         val engine = engineRef.get()
         if (engine == null || !ready) return@withLock null
-        if (engine.state.value !is InferenceEngine.State.ModelReady) return@withLock null
+        engine.setGrammar(grammar)
+        try {
+            generateLocked(userText, maxTokens)
+        } finally {
+            runCatching { engine.setGrammar(null) }
+        }
+    }
+
+    private suspend fun generateLocked(userText: String, maxTokens: Int): String? {
+        val engine = engineRef.get()
+        if (engine == null || !ready) return null
+        if (engine.state.value !is InferenceEngine.State.ModelReady) return null
         val prompt = userText.trim()
-        if (prompt.isEmpty()) return@withLock null
+        if (prompt.isEmpty()) return null
 
         val answer = StringBuilder()
         var tokens = 0
@@ -348,7 +368,7 @@ class LlmManager(private val context: Context) : LlmPort {
                 status = LlmStatus.ERROR,
                 message = "No se pudo generar la respuesta: ${error.message ?: "error desconocido"}",
             )
-            return@withLock null
+            return null
         }
         val elapsedMs = (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L)
         val rate = tokens * 1000f / elapsedMs
@@ -358,7 +378,7 @@ class LlmManager(private val context: Context) : LlmPort {
             tokensPerSecond = rate,
             message = if (text.isNullOrEmpty()) "El modelo no devolvió texto." else "",
         )
-        text
+        return text
     }
 
     /** Destroys the native engine and stops observing it. */

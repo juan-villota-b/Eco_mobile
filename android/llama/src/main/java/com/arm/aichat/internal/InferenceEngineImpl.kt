@@ -101,6 +101,13 @@ internal class InferenceEngineImpl private constructor(
     private external fun processUserPrompt(userPrompt: String, predictLength: Int): Int
 
     @FastNative
+    private external fun setGrammarNative(grammar: String?)
+
+    override fun setGrammar(grammar: String?) {
+        setGrammarNative(grammar)
+    }
+
+    @FastNative
     private external fun generateNextToken(): String?
 
     @FastNative

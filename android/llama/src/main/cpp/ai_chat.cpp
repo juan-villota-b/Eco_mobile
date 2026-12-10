@@ -110,6 +110,36 @@ static common_sampler *new_sampler(float temp) {
     return common_sampler_init(g_model, sparams);
 }
 
+static void apply_grammar(const std::string &grammar) {
+    common_params_sampling sparams;
+    sparams.temp = DEFAULT_SAMPLER_TEMP;
+    if (!grammar.empty()) {
+        sparams.grammar = common_grammar(COMMON_GRAMMAR_TYPE_USER, grammar);
+    }
+    if (g_sampler != nullptr) {
+        common_sampler_free(g_sampler);
+    }
+    g_sampler = common_sampler_init(g_model, sparams);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_arm_aichat_internal_InferenceEngineImpl_setGrammarNative(
+        JNIEnv *env,
+        jobject /*unused*/,
+        jstring grammar
+) {
+    std::string value;
+    if (grammar != nullptr) {
+        const char *chars = env->GetStringUTFChars(grammar, nullptr);
+        if (chars != nullptr) {
+            value = chars;
+            env->ReleaseStringUTFChars(grammar, chars);
+        }
+    }
+    apply_grammar(value);
+}
+
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_arm_aichat_internal_InferenceEngineImpl_prepare(JNIEnv * /*env*/, jobject /*unused*/) {

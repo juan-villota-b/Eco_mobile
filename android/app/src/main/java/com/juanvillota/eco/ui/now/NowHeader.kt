@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -131,6 +132,20 @@ fun NowHeader(
         }
         StatusPill(status = state.status)
         Spacer(modifier = Modifier.weight(1f))
+        IconButton(
+            onClick = actions::onOpenAdvanced,
+            modifier = Modifier
+                .size(NowDimens.CameraToggleTouch)
+                .testTag("settings_button")
+                .semantics { contentDescription = "Ajustes" },
+        ) {
+            Icon(
+                imageVector = EcoGlyphs.Sliders,
+                contentDescription = null,
+                tint = palette.paperDim,
+                modifier = Modifier.size(NowDimens.CameraToggleGlyph),
+            )
+        }
         CameraToggle(
             active = state.cameraActive,
             onToggle = actions::onCameraToggle,

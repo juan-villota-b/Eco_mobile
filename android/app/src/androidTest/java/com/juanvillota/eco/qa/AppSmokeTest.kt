@@ -3,6 +3,7 @@ package com.juanvillota.eco.qa
 import android.Manifest
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.test.espresso.Espresso
@@ -34,6 +35,16 @@ class AppSmokeTest {
         compose.onNodeWithTag("answer_text").assertExists()
         compose.onNodeWithTag("status_text").assertExists()
         compose.onNodeWithTag("now_title").assertExists()
+        compose.onNodeWithTag("settings_button").assertExists()
+    }
+
+    @Test
+    fun settingsButtonOpensAdvancedAndBackClosesIt() {
+        compose.waitForTag("settings_button")
+        compose.onNodeWithTag("settings_button").performClick()
+        compose.waitForTag("advanced_screen", timeoutMs = 20_000)
+        Espresso.pressBack()
+        compose.waitForTag("now_title", timeoutMs = 20_000)
     }
 
     @Test

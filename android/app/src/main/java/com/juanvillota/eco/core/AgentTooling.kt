@@ -9,8 +9,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** The three shapes an agentic LLM turn can produce. */
+/** The shapes an agentic LLM turn can produce. */
 internal sealed interface AgentAttempt {
+    data class Skill(val id: String) : AgentAttempt
     data class Tool(val name: String, val arguments: Map<String, Any>) : AgentAttempt
     data class Answer(val text: String) : AgentAttempt
     data class Plain(val text: String) : AgentAttempt
@@ -18,27 +19,78 @@ internal sealed interface AgentAttempt {
 }
 
 /**
- * Prompt and parser for the tiny local model. The model is asked for a single
- * JSON object: either a tool call or a conversational answer. Plain text is
- * still accepted as an answer so a weaker model never breaks the app.
+ * Two-stage prompt and parser for the local model: first choose a skill, then
+ * choose a tool inside it. The split keeps each prompt short enough for a small
+ * on-device model and mirrors the skills shown in the Advanced screen.
  */
 internal object AgentTooling {
 
-    fun prompt(text: String, nowIso: String): String = """
-        Eres Eco, un asistente de voz en español colombiano.
-        Tienes estas herramientas (nombre y argumentos):
-        ${AgentToolCatalog.prompt()}
+    fun skillPrompt(text: String, nowIso: String): String = """
+        Eres Eco, un agente de voz en español colombiano.
+        Elige la skill correcta. Hora o fecha: asistente. Recordar, alarma o
+        temporizador: recordatorios. Encender, apagar o flash: camara. Billetes
+        o conteo: billetes. Efectivo, compras o saldo: billetera. Cuentas:
+        calculadora. Ajustes o estado: sistema. Charla general: conversacion.
+        Skills:
+        ${AgentToolCatalog.skills.joinToString("\n") { "- ${it.id}: ${it.whenToUse}" }}
         Fecha y hora actuales: $nowIso.
-        Usa una herramienta cuando la respuesta dependa de un dato exacto.
-        Si es conversación, responde tú.
-        Devuelve SOLO un objeto JSON, sin markdown:
-        {"tool":"nombre","args":{...}} o {"answer":"frase corta"}.
-        No inventes horas, montos, recordatorios ni conteos.
+        Devuelve SOLO JSON, sin markdown: {"skill":"id"}.
         Usuario: $text
     """.trimIndent()
 
-    fun parse(raw: String?): AgentAttempt {
-        val clean = raw?.trim().orEmpty()
+    fun toolPrompt(text: String, skill: SkillSpec, nowIso: String): String {
+        val tools = skill.tools.joinToString("\n") { tool ->
+            val params = tool.parameters.joinToString(", ") { p ->
+                "${p.name}:${p.type}" + if (p.required) "" else "?"
+            }
+            if (params.isEmpty()) {
+                "- ${tool.name}: ${tool.description}"
+            } else {
+                "- ${tool.name} {$params}: ${tool.description}"
+            }
+        }
+        return """
+            Eres Eco. Skill ${skill.id}: ${skill.whenToUse}
+            Herramientas:
+            $tools
+            Fecha y hora actuales: $nowIso.
+            Elige una herramienta. Devuelve SOLO JSON, sin markdown:
+            {"tool":"nombre","args":{...}}.
+            No inventes datos.
+            Usuario: $text
+        """.trimIndent()
+    }
+
+    fun skillGrammar(): String {
+        val choices = AgentToolCatalog.skills.joinToString(" | ") { gbnfLiteral(it.id) }
+        return """
+            root ::= "{\"skill\":" space skill "}" space
+            skill ::= $choices
+            $JSON_GRAMMAR
+        """.trimIndent()
+    }
+
+    fun toolGrammar(skill: SkillSpec): String {
+        val choices = skill.tools.joinToString(" | ") { gbnfLiteral(it.name) }
+        return """
+            root ::= "{\"tool\":" space tool "," space "\"args\":" space object "}" space
+            tool ::= $choices
+            $JSON_GRAMMAR
+        """.trimIndent()
+    }
+
+    private fun gbnfLiteral(value: String): String = "\"\\\"$value\\\"\""
+
+    private val JSON_GRAMMAR = """
+        value ::= object | array | string | number | ("true" | "false" | "null") space
+        object ::= "{" space (string ":" space value ("," space string ":" space value)*)? "}" space
+        array ::= "[" space (value ("," space value)*)? "]" space
+        string ::= "\"" ([^"\\\x7F\x00-\x1F] | "\\" (["\\bfnrt] | "u" [0-9a-fA-F]{4}))* "\"" space
+        number ::= ("-"? ([0-9] | [1-9] [0-9]{0,15})) ("." [0-9]+)? ([eE] [-+]? [0-9] [1-9]{0,15})? space
+        space ::= | " " | "\n" [ \t]{0,20}
+    """.trimIndent()
+
+    fun parse(raw: String?): AgentAttempt {        val clean = raw?.trim().orEmpty()
         if (clean.isEmpty()) return AgentAttempt.None
         val objectText = extractObject(clean)
         if (objectText == null) {
@@ -54,6 +106,8 @@ internal object AgentTooling {
             val args = json.obj("args")?.toKotlinMap().orEmpty()
             return AgentAttempt.Tool(tool, args)
         }
+        val skill = json.string("skill")?.trim().orEmpty()
+        if (skill.isNotEmpty()) return AgentAttempt.Skill(skill)
         val answer = json.string("answer")?.trim().orEmpty()
         if (answer.isNotEmpty()) return AgentAttempt.Answer(answer)
         return AgentAttempt.None

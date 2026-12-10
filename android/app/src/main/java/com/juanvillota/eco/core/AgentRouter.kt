@@ -103,8 +103,9 @@ internal object AgentRouter {
     private val reminderWordsPattern = Regex("""\b(recordatorio|recordatorios|alarma|alarmas|temporizador)\b""")
     private val cancelPattern = Regex("""\b(cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar)\b""")
     private val clearRemindersPattern = Regex(
-        """\b(cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar)\s+""" +
-            """(los|las|todos|todas)\s+(recordatorios|alarmas)\b""",
+        """\b(cancela|cancelar|borra|borrar|elimina|eliminar|quita|quitar|limpia|limpiar)\b""" +
+            """[^.?!]*\b(todos|todas|todo|toda|los|las)\b[^.?!]*""" +
+            """\b(recordatorios?|alarmas?|temporizadores?)\b""",
     )
     private val lastPattern = Regex("""\b(ultimo|ultima)\b""")
     private val undoPattern = Regex(
@@ -140,25 +141,6 @@ internal object AgentRouter {
     private val helpPattern = Regex(
         """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves)\b""",
     )
-
-    /** True for open questions that should not pay the tool-selection prompt. */
-    fun isConversational(text: String): Boolean {
-        val folded = TextSupport.foldLower(text)
-        if (conversationalPattern.containsMatchIn(folded)) return true
-        return folded.split(Regex("\\s+")).size >= 12 &&
-            !actionWordPattern.containsMatchIn(folded)
-    }
-
-    private val conversationalPattern = Regex(
-        """\b(explica|explicame|cuentame|hablame|dime algo|que es|quien es""" +
-            """|como funciona|por que|resume|resumen|definicion|define""" +
-            """|traduce|inventa|opina|escribe|redacta|compara)\b""",
-    )
-    private val actionWordPattern = Regex(
-        """\b(hora|fecha|recordatorio|alarma|temporizador|camara|flash""" +
-            """|billete|conteo|contar|gaste|gasto|compra|billetera|saldo""" +
-            """|recuerdame|apaga|prende|abre|cierra)\b""",
-    )
     private val timePattern = Regex(
         """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha|reloj|marca el reloj|hora del sistema)\b""",
     )
@@ -180,11 +162,6 @@ internal object AgentRouter {
     private val moneyPattern = Regex(
         """\b(billete|billetes|plata|dinero|denominacion|pesos|cuanto vale|cuanta plata)\b""",
     )
-    private val imperativePattern = Regex(
-        """^\s*(pon|ponme|configura|programa|agenda|cambia|mueve|cancela|borra""" +
-            """|anota|registra|gaste)\b""",
-    )
-
     private val reminderTextFiller = Regex(
         """\b(recuerdame|configura(r)?|programa(r)?|agenda(r)?|crea(r)?|agrega(r)?""" +
             """|anota(r)?|pon(er)?|tengo|que|para|un|una|este|esta|estos|estas""" +
@@ -454,9 +431,6 @@ internal object AgentRouter {
         if (countStopIntentPattern.containsMatchIn(folded)) return "stop"
         return null
     }
-
-    fun isImperativeWithoutRoute(text: String): Boolean =
-        imperativePattern.containsMatchIn(TextSupport.foldLower(text))
 
     private fun reminderKind(text: String): String {
         val folded = TextSupport.foldLower(text)
