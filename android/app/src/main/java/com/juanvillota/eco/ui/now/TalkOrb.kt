@@ -1,7 +1,6 @@
 package com.juanvillota.eco.ui.now
 
 import android.os.Build
-import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -162,7 +161,6 @@ fun TalkOrb(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        val startedAt = SystemClock.uptimeMillis()
                         val alreadyListening = listeningState.value || latchedState.value
                         pressed = true
                         if (!alreadyListening) {
@@ -201,7 +199,6 @@ fun TalkOrb(
                         }
                         pressed = false
                         armedState.value(false)
-                        val heldMs = SystemClock.uptimeMillis() - startedAt
                         when {
                             cancelArmed -> {
                                 actionsState.value.onTalkCancel()
@@ -215,16 +212,9 @@ fun TalkOrb(
                                     },
                                 )
                             }
-                            alreadyListening -> {
-                                actionsState.value.onTalkStop()
-                                latchState.value(false)
-                            }
-                            heldMs < NowDimens.TapLatchMs -> {
-                                // Sub-260 ms tap latches: capture continues and
-                                // the next tap finalizes.
-                                latchState.value(true)
-                            }
                             else -> {
+                                // Releasing always sends. A short tap is a
+                                // complete capture, not an indefinite latch.
                                 actionsState.value.onTalkStop()
                                 latchState.value(false)
                             }

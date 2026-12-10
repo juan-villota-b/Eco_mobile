@@ -5,7 +5,7 @@
 **Target:** Infinix Note 40 Pro (1080×2400, Android 14, arm64) and AVD `eco` at 420 dpi
 **Canvas:** portrait only, 411 × 914 dp, edge-to-edge, insets respected
 **Stack:** Kotlin + Jetpack Compose + Material 3 only. No new UI libraries, no Lottie, no Rive, no web views.
-**Product:** offline, accessibility-first assistant for a low-vision user. Camera reads Colombian banknotes (ONNX, no OCR), Vosk listens in Spanish, Android TTS speaks, local LFM2.5-350M answers conversationally; money, time, counting, change and reminders are deterministic.
+**Product:** offline, accessibility-first assistant for a low-vision user. Camera reads Colombian banknotes (ONNX, no OCR), Vosk listens in Spanish, Android TTS speaks, local LFM2.5-1.2B answers conversationally; money, time, counting, change and reminders are deterministic.
 
 ---
 

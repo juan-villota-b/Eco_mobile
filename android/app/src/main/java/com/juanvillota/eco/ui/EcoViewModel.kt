@@ -639,12 +639,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onDownloadLlm() {
         viewModelScope.launch {
             if (_state.value.llm.download.active) return@launch
-            _state.update { it.copy(snackbar = "Descargando LFM2.5-350M…") }
+            _state.update { it.copy(snackbar = "Descargando LFM2.5-1.2B…") }
             val ok = withContext(Dispatchers.IO) { container.llm.downloadModel() }
             refreshModels()
             _state.update {
                 it.copy(
-                    snackbar = if (ok) "Modelo 350M descargado y verificado."
+                    snackbar = if (ok) "Modelo 1.2B descargado y verificado."
                     else "No se pudo descargar el modelo. Revisa la conexión.",
                 )
             }
@@ -660,7 +660,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         viewModelScope.launch {
             val file = container.llm.findInstalledModel()
             if (file == null) {
-                _state.update { it.copy(snackbar = "Primero descarga el modelo 350M.") }
+                _state.update { it.copy(snackbar = "Primero descarga el modelo 1.2B.") }
                 return@launch
             }
             _state.update { it.copy(status = EcoStatus.THINKING, statusDetail = "Cargando modelo") }
@@ -715,7 +715,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 appendLine("  TTS: ${if (container.tts.ready) "OK" else "NO DISPONIBLE"}")
                 val llmFile = container.llm.findInstalledModel()
                 appendLine(
-                    "  LLM 350M: " + when {
+                    "  LLM 1.2B: " + when {
                         llmFile == null -> "NO INSTALADO"
                         container.llm.ready -> "CARGADO (${formatBytes(llmFile.length())})"
                         else -> "INSTALADO (${formatBytes(llmFile.length())})"

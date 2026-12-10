@@ -5,12 +5,14 @@ android/local.properties
 android/.idea/
 android/captures/
 android/.cxx/
+android/**/.cxx/
 android/.kotlin/
+android/**/.kotlin/
 *.apk
 *.aab
 *.apks
 
-# Native and model artifacts
+# Native, models and generated assets
 vendor/llama.cpp/
 models/*
 !models/README.md
@@ -24,11 +26,8 @@ android/app/src/main/assets/llm/*.gguf
 *.zip
 *.tar.bz2
 
-# Worktrees (managed by the orchestrator)
-# BEGIN oh-my-opencode-slim worktrees
-.slim/worktrees/
-.slim/worktrees.json
-# END oh-my-opencode-slim worktrees
+# Orchestrator state and worktrees
+.slim/
 
 # Runtime and local data
 *.log
@@ -36,9 +35,18 @@ android/app/src/main/assets/llm/*.gguf
 .DS_Store
 .env
 .env.*
-android/**/.cxx/
-android/**/.kotlin/
-android/**/build/
+local.properties
 
-# QA evidence generated locally
+# QA and generated evidence
 qa-artifacts/
+dist/
+
+# Keys and secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+secrets/
+.credentials/

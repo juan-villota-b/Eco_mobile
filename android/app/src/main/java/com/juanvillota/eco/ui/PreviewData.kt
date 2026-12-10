@@ -142,8 +142,8 @@ internal val PreviewNowState = UiState(
         llm = LlmUi(
             state = LlmState(
                 status = LlmStatus.READY,
-                modelName = "LFM2.5-350M-Q4_0.gguf",
-                modelPath = "/data/models/LFM2.5-350M-Q4_0.gguf",
+                modelName = "LFM2.5-1.2B-Instruct-Q4_0.gguf",
+                modelPath = "/data/models/LFM2.5-1.2B-Instruct-Q4_0.gguf",
                 sizeBytes = 229_000_000L,
                 tokensPerSecond = 18.4f,
             ),
@@ -219,7 +219,7 @@ internal val PreviewAdvancedState = PreviewNowState.copy(
         llm = LlmUi(
             state = LlmState(
                 status = LlmStatus.NOT_INSTALLED,
-                modelName = "LFM2.5-350M-Q4_0.gguf",
+                modelName = "LFM2.5-1.2B-Instruct-Q4_0.gguf",
                 sizeBytes = 0L,
             ),
             download = DownloadState(

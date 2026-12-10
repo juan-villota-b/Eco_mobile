@@ -140,6 +140,25 @@ internal object AgentRouter {
     private val helpPattern = Regex(
         """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves)\b""",
     )
+
+    /** True for open questions that should not pay the tool-selection prompt. */
+    fun isConversational(text: String): Boolean {
+        val folded = TextSupport.foldLower(text)
+        if (conversationalPattern.containsMatchIn(folded)) return true
+        return folded.split(Regex("\\s+")).size >= 12 &&
+            !actionWordPattern.containsMatchIn(folded)
+    }
+
+    private val conversationalPattern = Regex(
+        """\b(explica|explicame|cuentame|hablame|dime algo|que es|quien es""" +
+            """|como funciona|por que|resume|resumen|definicion|define""" +
+            """|traduce|inventa|opina|escribe|redacta|compara)\b""",
+    )
+    private val actionWordPattern = Regex(
+        """\b(hora|fecha|recordatorio|alarma|temporizador|camara|flash""" +
+            """|billete|conteo|contar|gaste|gasto|compra|billetera|saldo""" +
+            """|recuerdame|apaga|prende|abre|cierra)\b""",
+    )
     private val timePattern = Regex(
         """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha|reloj|marca el reloj|hora del sistema)\b""",
     )

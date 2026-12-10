@@ -16,8 +16,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Loads the real LFM2.5-350M-Q4_0 GGUF with llama.cpp on the emulator and
- * generates one short answer. The emulator numbers (x86_64, no NPU) are not
+ * Loads the real LFM2.5-1.2B-Instruct-Q4_0 GGUF with llama.cpp on the emulator
+ * and generates one short answer. The emulator numbers (x86_64, no NPU) are not
  * representative of the Infinix target device and are logged as such.
  */
 @RunWith(AndroidJUnit4::class)
@@ -26,10 +26,10 @@ class LlmTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun loads350mModelAndGeneratesTokens(): Unit = runBlocking {
-        val model = File(context.filesDir, "models/LFM2.5-350M-Q4_0.gguf")
+    fun loads1_2bModelAndGeneratesTokens(): Unit = runBlocking {
+        val model = File(context.filesDir, "models/LFM2.5-1.2B-Instruct-Q4_0.gguf")
         Assume.assumeTrue(
-            "Modelo 350M no instalado en ${model.absolutePath} (${model.length()} bytes)",
+            "Modelo 1.2B no instalado en ${model.absolutePath} (${model.length()} bytes)",
             model.isFile && model.length() > 0L,
         )
 
@@ -66,7 +66,7 @@ class LlmTest {
 
     /**
      * PSS/native footprint of the whole test process while the GGUF is loaded.
-     * The 219 MB mmap is partly shared, so PSS is the meaningful number. This
+     * The 696 MB mmap is partly shared, so PSS is the meaningful number. This
      * is an emulator measurement, not the Infinix target.
      */
     private fun logMemory(stage: String) {

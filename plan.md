@@ -1,15 +1,13 @@
 # Plan — Eco Android
 
-**Proyecto:** `/home/juan-david/Documentos/Semestre_VIII/Vision_mobile`  
+**Proyecto:** raíz de este repositorio  
 **Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
 UI y ML integrados en `main`; rediseño Intaglio de la pantalla Ahora
 (`docs/design/eco-ui-redesign.md`), catálogo de skills/tools visible en Avanzado
-y billetera diaria con efectivo, compras y saldo, 126 tests JVM y 15 tests
-instrumentados en verde; APK debug y release firmado para sideload verificados.
+y billetera diaria con efectivo, compras y saldo; modelo 1.2B-Instruct, 126 tests JVM y 40 tests instrumentados en verde; APK debug y release firmado para sideload verificados.
 Evidencia completa en [`docs/verification.md`](docs/verification.md).  
 **Pendiente:** validación en el Infinix real (rendimiento, cámara, micrófono,
-batería/temperatura) y prueba opcional de LFM2.5-1.2B; el emulador no
-representa al teléfono.
+batería/temperatura) con LFM2.5-1.2B; el emulador no representa al teléfono.
 
 ---
 
@@ -22,8 +20,7 @@ Migrar Eco a una app Android nativa que corra **todo en el teléfono**:
 - Texto a voz local.
 - Agente determinístico para dinero, hora, conteo, recordatorios, vueltas y
   navegación.
-- LLM local **LFM2.5-350M Q4_0** primero.
-- **LFM2.5-1.2B** como configuración futura, no como requisito del MVP.
+- LLM local **LFM2.5-1.2B-Instruct Q4_0** como único modelo de esta etapa.
 - **Sin OCR**: se elimina Tesseract y toda la ruta “leer texto”.
 - UI minimalista para baja visión.
 - Pantalla avanzada oculta para métricas, modelos, arquitectura y diagnóstico.
@@ -35,8 +32,8 @@ Migrar Eco a una app Android nativa que corra **todo en el teléfono**:
 1. **No hay teléfono físico en esta etapa.** Todo se valida en el emulador
    Android `eco` (Android 35, x86_64). El rendimiento del emulador no
    representa al Infinix Note 40 Pro.
-2. **350M primero.** El objetivo es que el flujo completo funcione con el modelo
-   pequeño; después se mide 1.2B.
+2. **1.2B es el modelo de esta etapa.** El flujo completo se valida con
+   LFM2.5-1.2B-Instruct; el 350M queda retirado.
 3. **Sin OCR.** No se instala Tesseract4Android ni se porta `app/ocr.py`.
 4. **Lo crítico no pasa por el LLM.** El LLM conversa y redacta; el dinero, la
    hora, el conteo y los recordatorios son determinísticos.
@@ -68,12 +65,11 @@ Presupuesto:
 - Visión: ~16 MB.
 - Vosk small: ~58 MB.
 - TTS: variable; Android TTS no ocupa modelo propio.
-- LFM2.5-350M Q4_0: ~219 MB.
-- LFM2.5-1.2B Q4_0: ~664 MB.
+- LFM2.5-1.2B Q4_0: ~696 MB.
 - App + nativos: ~100–150 MB.
 
 El Infinix de 8 GB es el mínimo justo para 1.2B; el de 12 GB es el objetivo
-cómodo. Para el MVP con 350M, 8 GB sobra.
+cómodo.
 
 ---
 
@@ -110,7 +106,7 @@ cómodo. Para el MVP con 350M, 8 GB sobra.
 | `com.alphacephei:vosk-android:0.3.47` | ASR offline |
 | `androidx.camera:camera-*:1.4.2` | Cámara |
 | `androidx.compose:compose-bom:2025.06.01` | UI |
-| `llama.cpp` commit `882eca0` | LLM 350M/1.2B |
+| `llama.cpp` commit `882eca0` | LLM 1.2B |
 | Android `TextToSpeech` | TTS base |
 | `okhttp:4.12.0` | Descarga de modelos |
 
@@ -169,9 +165,8 @@ y QA.
 
 ### LLM
 
-- **MVP:** `LFM2.5-350M-Q4_0.gguf`, 219 MB.
-  URL: `https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_0.gguf`
-- **Futuro:** `LFM2.5-1.2B-Instruct-Q4_0.gguf`, 664 MB.
+- **Modelo:** `LFM2.5-1.2B-Instruct-Q4_0.gguf`, 696 MB.
+  URL: `https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_0.gguf`
 - Runtime: `llama.cpp` por JNI, usando el módulo `android/llama` copiado del
   ejemplo oficial.
 - Contexto 4096, 4 hilos, `predictLength` 256–512.
@@ -195,7 +190,7 @@ y QA.
 |---|---|---|---|---|
 | `android-core` | `omos/android-core` | `.slim/worktrees/android-core` | `core/**`, `data/**`, tests JVM | Agente, números, horas, conteo, gastos, recordatorios, chats, métricas, ajustes |
 | `android-ui` | `omos/android-ui` | `.slim/worktrees/android-ui` | `ui/**`, `res/**` | Pantalla Ahora y Avanzado, tema, accesibilidad |
-| `android-ml` | `omos/android-ml` | `.slim/worktrees/android-ml` | `vision/**`, `speech/**`, `llm/**`, `android/llama/**`, `app/src/main/cpp/**`, assets | ONNX, Vosk, TTS, llama.cpp 350M, HUD |
+| `android-ml` | `omos/android-ml` | `.slim/worktrees/android-ml` | `vision/**`, `speech/**`, `llm/**`, `android/llama/**`, `app/src/main/cpp/**`, assets | ONNX, Vosk, TTS, llama.cpp 1.2B, HUD |
 | `android-qa` | `omos/android-qa` | `.slim/worktrees/android-qa` | `androidTest/**`, `tools/**`, `docs/**` | Pruebas instrumentadas, APK, rendimiento, evidencia |
 
 ### Reglas
@@ -274,11 +269,11 @@ funcionan sin LLM.
 **Aceptación:** 20.000, 10.000 y dos billetes dan el resultado esperado; FPS
 estable; sin anuncios falsos.
 
-### Fase 4 — Voz y LLM 350M
+### Fase 4 — Voz y LLM 1.2B
 
 - Vosk + extracción de modelo.
 - TTS Android.
-- llama.cpp JNI + LFM2.5-350M.
+- llama.cpp JNI + LFM2.5-1.2B.
 - Descarga/copia de modelo y streaming.
 - Fallback determinístico si el LLM no está.
 
@@ -296,7 +291,7 @@ la navegación normal.
 
 ### Fase 6 — Model manager y empaquetado
 
-- Descarga de 350M/1.2B con progreso, SHA-256 y reanudación.
+- Descarga del 1.2B con progreso, SHA-256 y reanudación.
 - Gestión de almacenamiento y borrado.
 - APK/AAB, `arm64-v8a` + `x86_64`, 16 KB page size.
 - Sin analítica, sin cuentas, sin nube.
@@ -309,7 +304,7 @@ de datos.
 - Pruebas instrumentadas, Maestro, capturas, `adb logcat`.
 - `apkanalyzer`, `bundletool`, `jadx`.
 - Perfilado de memoria, batería y temperatura.
-- Prueba con 350M y, si el equipo lo permite, 1.2B.
+- Prueba con 1.2B en emulador y en el Infinix.
 - Documento de evidencia.
 
 **Aceptación:** sin crashes/ANR en el flujo principal; evidencia reproducible.
@@ -335,7 +330,7 @@ de datos.
 - Modelos: nombre, tamaño, hash, licencia, ruta, estado.
 - Arquitectura: diagrama y versiones.
 - Diagnóstico: self-test, logs, exportar JSON/CSV.
-- Descarga/carga del LLM 350M.
+- Descarga/carga del LLM 1.2B.
 - Acceso: mantener pulsado el título o 5 toques en “Acerca de”.
 
 ### Accesibilidad
@@ -383,13 +378,13 @@ adb exec-out screencap -p > /tmp/opencode/eco.png
 
 | Riesgo | Mitigación |
 |---|---|
-| Emulador lento para 350M | Usarlo para integración, no para rendimiento; medir en Infinix después |
+| Emulador lento para 1.2B | Usarlo para integración, no para rendimiento; medir en Infinix después |
 | RAM del emulador | 2 GB, 4 cores; cerrar apps; no correr 1.2B en emulador |
 | llama.cpp no compila para x86_64 | Probar primero `arm64-v8a` y `x86_64` por separado; reducir variantes CPU |
 | ONNX no rinde en emulador | CPU/XNNPACK; comparar LiteRT/NCNN solo si hace falta |
 | Vosk no tiene español en el emulador | Es offline, no depende de Google; validar extracción del zip |
 | TTS Android sin voz española | Fallback a texto; integrar Piper/sherpa después |
-| Falta de modelo 350M | Descarga o `adb push`; la app funciona sin LLM |
+| Falta de modelo 1.2B | Descarga o `adb push`; la app funciona sin LLM |
 | Conflictos de worktrees | Propiedad de archivos y contratos congelados antes de lanes |
 | Licencia AGPL de YOLO | Uso personal/sideload; revisar antes de distribuir |
 | 16 KB page size | NDK 28.1 + `zipalign -P 16` + prueba en Android 15 |
@@ -404,7 +399,7 @@ adb exec-out screencap -p > /tmp/opencode/eco.png
 5. Lanzar `android-ui` con mocks cuando los contratos estén estables.
 6. Integrar core + ml + ui en `main`.
 7. Lanzar `android-qa` sobre el estado integrado.
-8. Medir 350M en emulador y documentar; 1.2B queda para el Infinix.
+8. Medir 1.2B en emulador y documentar; 1.2B queda para el Infinix.
 
 ---
 

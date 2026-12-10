@@ -128,7 +128,6 @@ object NowDimens {
     // Gesture
     val CancelDragThreshold: Dp = 80.dp
     val CancelArmThreshold: Dp = 28.dp
-    val TapLatchMs: Long = 260L
     val MaxTalkMs: Long = 60_000L
     val TapsWindowMs: Long = 2_500L
 

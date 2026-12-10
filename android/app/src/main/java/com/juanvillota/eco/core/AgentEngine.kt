@@ -85,7 +85,9 @@ class AgentEngine(
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
         val route = resolveRoute(text, now)
         val port = llm
-        if (port != null && port.ready && port.supportsTools && route == null) {
+        if (port != null && port.ready && port.supportsTools && route == null &&
+            !AgentRouter.isConversational(text)
+        ) {
             val attempt = runCatching { agenticAttempt(port, text, now) }
                 .getOrElse { AgentAttempt.None }
             when (attempt) {

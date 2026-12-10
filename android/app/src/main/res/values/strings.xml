@@ -230,7 +230,7 @@
     <string name="llm_status_generating">Generando</string>
     <string name="llm_status_unavailable">No disponible</string>
     <string name="llm_status_error">Error</string>
-    <string name="llm_download">Descargar 350M</string>
+    <string name="llm_download">Descargar 1.2B</string>
     <string name="llm_cancel_download">Cancelar</string>
     <string name="llm_load">Cargar</string>
     <string name="llm_unload">Liberar memoria</string>
@@ -260,6 +260,6 @@
     <string name="advanced_about_title">Acerca de</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_privacy">Todo el procesamiento ocurre en este teléfono. Eco no envía imágenes, audio ni texto a internet.</string>
-    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y las respuestas usan LFM2.5-350M local. El dinero, la hora y el conteo son determinísticos.</string>
-    <string name="about_models">Modelos: LFM2.5-350M, Vosk español, detector y clasificador de billetes.</string>
+    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y las respuestas usan LFM2.5-1.2B local. El dinero, la hora y el conteo son determinísticos.</string>
+    <string name="about_models">Modelos: LFM2.5-1.2B, Vosk español, detector y clasificador de billetes.</string>
 </resources>

@@ -55,10 +55,7 @@ Cuando el usuario incluya una lista de herramientas y pida un objeto JSON, respo
 /**
  * Local llama.cpp manager around [AiChat.getInferenceEngine] with model
  * discovery in `filesDir/models`, a resumable SHA-256 verified download of the
- * LFM2.5 350M Q4_0 model and a mutex-protected chat entry point.
- *
- * The 350M model is the MVP target; the 1.2B file is discovered when present
- * but is never a requirement or an automatic download.
+ * LFM2.5 1.2B Instruct Q4_0 model and a mutex-protected chat entry point.
  */
 class LlmManager(private val context: Context) : LlmPort {
 
@@ -253,18 +250,19 @@ class LlmManager(private val context: Context) : LlmPort {
 
     fun modelPath(): String = (findInstalledModel() ?: modelFile()).absolutePath
 
-    /** First installed GGUF, preferring 350M, then 1.2B, then any other file. */
+    /** Installed 1.2B model, exact first and then any LFM2.5 1.2B GGUF. */
     fun findInstalledModel(): File? {
         val directory = modelsDirectory()
         val files = directory.listFiles { file -> file.isFile && file.extension == "gguf" } ?: return null
-        if (files.isEmpty()) return null
         files.firstOrNull { it.name == DEFAULT_MODEL_NAME }?.let { return it }
-        files.firstOrNull { it.name == FALLBACK_MODEL_NAME }?.let { return it }
-        return files.sortedBy { it.name }.first()
+        return files.firstOrNull {
+            it.name.contains("1.2B", ignoreCase = true) &&
+                it.name.contains("LFM2.5", ignoreCase = true)
+        }
     }
 
     /**
-     * Downloads the 350M model with HTTP range resume into a `.part` file,
+     * Downloads the 1.2B model with HTTP range resume into a `.part` file,
      * reports progress through [download] and only publishes the file after a
      * SHA-256 match. Never runs automatically.
      */
@@ -649,7 +647,7 @@ class LlmManager(private val context: Context) : LlmPort {
         for (token in listOf("<|im_end|>", "<|im_start|>", "<|endoftext|>", "<|startoftext|>", "<|pad|>")) {
             text = text.replace(token, " ")
         }
-        // The 350M model occasionally emits Markdown despite the prompt; the
+        // The local model occasionally emits Markdown despite the prompt; the
         // product speaks plain Spanish, so strip the common markers.
         text = text.replace(Regex("\\*\\*|__|`"), "")
         text = text.replace(Regex("(?m)^\\s*[-*•]\\s+"), "")
@@ -672,16 +670,15 @@ class LlmManager(private val context: Context) : LlmPort {
     private class DownloadCancelled : Exception()
 
     companion object {
-        const val DEFAULT_MODEL_NAME = "LFM2.5-350M-Q4_0.gguf"
-        const val FALLBACK_MODEL_NAME = "LFM2.5-1.2B-Instruct-Q4_0.gguf"
+        const val DEFAULT_MODEL_NAME = "LFM2.5-1.2B-Instruct-Q4_0.gguf"
         const val DEFAULT_URL =
-            "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_0.gguf"
+            "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_0.gguf"
 
-        /** Exact size of `LFM2.5-350M-Q4_0.gguf` in bytes. */
-        const val MODEL_BYTES = 219_309_792L
+        /** Exact size of `LFM2.5-1.2B-Instruct-Q4_0.gguf` in bytes. */
+        const val MODEL_BYTES = 695_751_488L
 
-        /** SHA-256 of the verified `LFM2.5-350M-Q4_0.gguf` shipped with the repo. */
-        const val EXPECTED_SHA256 = "85e32858daafad55b7bcd6b97a1343ee0661188e8036f9862d14d6b563142f50"
+        /** SHA-256 of the verified `LFM2.5-1.2B-Instruct-Q4_0.gguf`. */
+        const val EXPECTED_SHA256 = "2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f"
 
         private const val USER_AGENT = "EcoAndroid/0.1"
         private const val ENGINE_INIT_TIMEOUT_MS = 20_000L

@@ -4,7 +4,7 @@
 #
 # Builds the debug APK plus the instrumentation APK, installs the app without
 # wiping data, grants the runtime permissions the suite needs, makes sure the
-# LFM2.5-350M model is in the app sandbox, then runs the full
+# LFM2.5-1.2B model is in the app sandbox, then runs the full
 # connectedDebugAndroidTest suite. Always captures logcat, a screenshot,
 # dumpsys meminfo and the JUnit XML/HTML reports under qa-artifacts/<stamp>/.
 #
@@ -13,13 +13,13 @@
 #
 # Usage:
 #   tools/qa_smoke.sh
-#   QA_MODEL_FILE=/path/to/LFM2.5-350M-Q4_0.gguf tools/qa_smoke.sh
+#   QA_MODEL_FILE=/path/to/LFM2.5-1.2B-Instruct-Q4_0.gguf tools/qa_smoke.sh
 #   QA_OUT_DIR=/tmp/eco-qa tools/qa_smoke.sh
 #
 # It never runs `adb uninstall` or `pm clear`. Model sources, in order:
 #   1. QA_MODEL_FILE (local file)
-#   2. <repo>/models/LFM2.5-350M-Q4_0.gguf
-#   3. /data/local/tmp/LFM2.5-350M-Q4_0.gguf on the device
+#   2. <repo>/models/LFM2.5-1.2B-Instruct-Q4_0.gguf
+#   3. /data/local/tmp/LFM2.5-1.2B-Instruct-Q4_0.gguf on the device
 #
 set -uo pipefail
 
@@ -33,8 +33,8 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 
 PACKAGE="com.juanvillota.eco.debug"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
-MODEL_NAME="LFM2.5-350M-Q4_0.gguf"
-MODEL_BYTES=219309792
+MODEL_NAME="LFM2.5-1.2B-Instruct-Q4_0.gguf"
+MODEL_BYTES=695751488
 MODEL_DEVICE_CACHE="/data/local/tmp/$MODEL_NAME"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -111,7 +111,7 @@ ensure_model() {
     local size source=""
     size="$(model_size_on_device)"
     if [ "$size" = "$MODEL_BYTES" ]; then
-        log "modelo 350M ya está en la app ($size bytes)"
+        log "modelo 1.2B ya está en la app ($size bytes)"
         return 0
     fi
 
@@ -142,7 +142,7 @@ ensure_model
 log "limpiando logcat y ejecutando la suite instrumentada"
 "$ADB" logcat -c || true
 
-# Sample the app process while the suite runs, so the peak PSS with the 350M
+# Sample the app process while the suite runs, so the peak PSS with the 1.2B
 # model loaded is captured even though the process dies afterwards.
 MEMINFO_SAMPLES="$OUT_DIR/meminfo-samples.txt"
 STOP_FILE="$OUT_DIR/.sampler-stop"

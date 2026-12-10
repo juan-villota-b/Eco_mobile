@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LLAMA_COMMIT="${LLAMA_COMMIT:-882eca0}"
-SOURCE_MODELS="${SOURCE_MODELS:-/home/juan-david/Documentos/Semestre_VIII/orange-pi/models}"
+SOURCE_MODELS="${SOURCE_MODELS:?Define SOURCE_MODELS con la ruta del proyecto Python legado}"
 
 mkdir -p "$ROOT/vendor" "$ROOT/models/vision" "$ROOT/models/voice"
 

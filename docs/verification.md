@@ -1,5 +1,9 @@
 # Eco Android — verificación instrumentada (QA)
 
+> Nota de versión: las primeras secciones documentan la corrida histórica con
+> LFM2.5-350M. La versión actual y las secciones de cierre usan
+> **LFM2.5-1.2B-Instruct-Q4_0**; el 350M queda retirado.
+
 Fecha: 2026-12-09. Rama: `omos/android-qa`. Worktree:
 `.slim/worktrees/android-qa`. Estado validado: `main` integrado (core + UI +
 ML) con 95 tests JVM en verde.
@@ -562,3 +566,84 @@ devuelve “cien mil pesos”, igual que la denominación hablada del billete.
   selección por LLM está listo para el 1.2B (`LlmPort.supportsTools`).
 - La voz real, el flash físico y la billetera en el Infinix quedan por validar
   en el teléfono.
+
+## Cierre 1.2B, texto y limpieza de repositorio (2026-12-09)
+
+### Modelo
+
+Se retiró LFM2.5-350M de esta etapa. El modelo actual es
+`LFM2.5-1.2B-Instruct-Q4_0.gguf`:
+
+| Dato | Valor |
+|---|---|
+| Tamaño | 695.751.488 bytes (663,5 MiB) |
+| SHA-256 | `2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f` |
+| URL | `https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_0.gguf` |
+| Carga en emulador | ~15 s |
+| Respuesta de texto | 2–5 s por turno en la suite (CPU x86_64) |
+
+La app descarga el modelo y verifica tamaño + SHA-256 antes de cargarlo. El APK
+no incluye el GGUF.
+
+### Suite de conversación por texto
+
+`ConversationTextTest` es una suite parametrizada con **25 mensajes distintos**
+(no audio): fotosíntesis, Colombia, Luna, cielo azul, ahorro, motivación,
+ríos, internet, semáforo, frutas, energía solar, volcán, ingeniería, delfines,
+aritmética, biodiversidad, organización, sueño, café, IA, clima, cocina,
+saludo, agujero negro y reciclaje.
+
+```bash
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.juanvillota.eco.qa.ConversationTextTest \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+# 25 tests, 0 failed, 0 skipped — BUILD SUCCESSFUL in 1m 49s
+```
+
+Ejemplos reales del log:
+
+- Fotosíntesis → “La fotosíntesis es el proceso mediante el cual las plantas
+  convierten la luz solar en energía química…”
+- Cielo azul → “El cielo se ve azul… dispersión de Rayleigh…”
+- Internet → “Internet es una red global de computadoras interconectadas…”
+- Ingeniero electrónico → “trabaja con dispositivos electrónicos… diseñar,
+  construir y mantener circuitos…”
+
+La suite completa integrada dio **40/40 tests, 0 failed, 0 skipped** (15 de
+UI/integración + 25 de conversación) en 2m 37s.
+
+### Push-to-talk definitivo
+
+Se eliminó el latch por toque corto. Ahora:
+
+1. `DOWN` inicia la captura.
+2. Cualquier `UP` fuera de la zona de cancelar llama a `onTalkStop()`.
+3. Vosk acumula los segmentos por pausas y solo entrega la transcripción al
+   soltar; el mensaje no se envía antes.
+4. La cancelación por arrastre sigue existiendo.
+
+En emulador se comprobó que mantener `DOWN` 5 s no agrega ningún mensaje; al
+soltar vuelve a `Listo`. La transcripción con voz real se valida en el teléfono.
+
+### Repositorio
+
+- Versión `0.0.1` (`versionCode 1`).
+- `README.md` nuevo con arquitectura, skills, build, tests, privacidad y límites.
+- `.gitignore` reescrito; `.slim/`, `qa-artifacts/`, builds, modelos, claves y
+  `dist/` quedan fuera de Git.
+- Rutas absolutas con nombre de usuario eliminadas de `AGENTS.md`, `plan.md` y
+  `scripts/fetch_deps.sh`.
+- `android/local.properties` eliminado.
+- Worktrees, artefactos de QA, `.cxx`, `build`, `vendor` y modelos locales
+  eliminados del árbol de trabajo; `scripts/fetch_deps.sh` los reconstruye.
+- APKs finales copiados a `dist/` (ignorado por Git) y documentados abajo.
+
+### APK final
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `dist/eco-0.0.1-debug.apk` | 180.138.800 B | `f2fad7601c2a6a9e75bdb47fb89529427d6117d4e45c0f05b49ccd00d708cd85` |
+| `dist/eco-0.0.1-release.apk` | 163.293.571 B | `889c36d009c413844acec252b543b758f470083df33417d5daa3ada9ad155dfe` |
+
+El release usa la debug key local para sideload; para GitHub/distribución hay
+que firmarlo con una keystore propia.
