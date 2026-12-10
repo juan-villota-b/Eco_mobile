@@ -162,6 +162,12 @@ class AgentEngine(
                 )
             }
             "expense_total" -> AgentRoute("expense_total")
+            "wallet_open" -> {
+                val cash = number(arguments["cash"]) ?: return null
+                AgentRoute("wallet_open", mapOf("cash" to cash))
+            }
+            "wallet_summary" -> AgentRoute("wallet_summary")
+            "wallet_reset" -> AgentRoute("wallet_reset")
             "count_start" -> AgentRoute("count_start")
             "count_stop" -> AgentRoute("count_stop")
             "count_total" -> AgentRoute("count_total")
@@ -172,6 +178,8 @@ class AgentEngine(
             )
             "system_status" -> AgentRoute("system_status")
             "camera" -> AgentRoute(if (arguments["on"] == true) "camera_start" else "camera_stop")
+            "torch" -> AgentRoute(if (arguments["on"] == true) "torch_on" else "torch_off")
+            "camera_settings" -> AgentRoute("view_settings")
             "hands_free" -> AgentRoute(
                 if (arguments["on"] == true) "hands_free_start" else "hands_free_stop",
             )
@@ -263,9 +271,11 @@ class AgentEngine(
             action == "time" || action == "time_until" -> "system_time"
             action.startsWith("calc_") -> "calculator"
             action.startsWith("reminder_") -> "reminder"
-            action.startsWith("expense_") -> "expenses"
+            action.startsWith("expense_") -> "wallet"
+            action.startsWith("wallet_") -> "wallet"
             action.startsWith("count_") || action.startsWith("ledger_") -> "counter"
             action == "inspect_money" -> "vision"
+            action.startsWith("torch_") -> "camera"
             action == "system_status" -> "system_status"
             else -> null
         } ?: return this
@@ -338,6 +348,11 @@ class AgentEngine(
             "expense_add" -> expenseAdd(arguments, now)
             "expense_total" -> expenseTotal(now)
             "expense_list" -> expenseList(now)
+            "wallet_open" -> walletOpen(arguments, now)
+            "wallet_summary" -> walletSummary(now)
+            "wallet_reset" -> walletReset(now)
+            "torch_on" -> AgentResult("torch_on", "Enciendo el flash.")
+            "torch_off" -> AgentResult("torch_off", "Apago el flash.")
             "reminder_set" -> reminderSet(arguments, now)
             "reminder_list" -> reminderList(now)
             "reminder_cancel" -> reminderCancel(arguments)
@@ -491,7 +506,17 @@ class AgentEngine(
             "Anoté ${SpanishNumbers.amountToWords(expense.amount)} en ${expense.concept}. " +
                 "Hoy llevas ${SpanishNumbers.amountToWords(total)} en gastos."
         }
-        return AgentResult("expense_add", answer)
+        val summary = expenses.cashSummary(now)
+        val cashLine = if (summary.openedAt > 0L) {
+            if (summary.remaining >= 0L) {
+                " Te quedan ${SpanishNumbers.amountToWords(summary.remaining)}."
+            } else {
+                " Te faltan ${SpanishNumbers.amountToWords(-summary.remaining)}."
+            }
+        } else {
+            ""
+        }
+        return AgentResult("expense_add", answer + cashLine)
     }
 
     private fun expenseTotal(now: Long): AgentResult {
@@ -512,6 +537,51 @@ class AgentEngine(
             "${it.concept}, ${SpanishNumbers.amountToWords(it.amount)}"
         }
         return AgentResult("expense_list", "Hoy: $parts.")
+    }
+
+    private fun walletOpen(arguments: Map<String, Any>, now: Long): AgentResult {
+        val counted = arguments["from_count"] == true
+        val cash = (arguments["cash"] as? Number)?.toLong()
+            ?: if (counted) ledger.snapshot().total else 0L
+        if (cash <= 0L) {
+            return AgentResult(
+                "wallet_open",
+                "Dime con cuánto efectivo empiezas. Por ejemplo: empecé el día con cien mil pesos.",
+            )
+        }
+        val summary = expenses.openCash(cash, now)
+        return AgentResult(
+            "wallet_open",
+            "Billetera abierta con ${SpanishNumbers.amountToWords(summary.openingCash)}. " +
+                "Cada compra que anotes se descontará de ese efectivo.",
+        )
+    }
+
+    private fun walletSummary(now: Long): AgentResult {
+        val summary = expenses.cashSummary(now)
+        if (summary.openedAt <= 0L) {
+            return AgentResult(
+                "wallet_summary",
+                "Todavía no has abierto la billetera hoy. Dime con cuánto efectivo empiezas.",
+            )
+        }
+        val purchases = if (summary.purchases == 1) "1 compra" else "${summary.purchases} compras"
+        val remaining = if (summary.remaining >= 0L) {
+            "Te quedan ${SpanishNumbers.amountToWords(summary.remaining)}"
+        } else {
+            "Te faltan ${SpanishNumbers.amountToWords(-summary.remaining)}"
+        }
+        return AgentResult(
+            "wallet_summary",
+            "Tenías ${SpanishNumbers.amountToWords(summary.openingCash)}, " +
+                "has gastado ${SpanishNumbers.amountToWords(summary.spent)} en $purchases. " +
+                "$remaining.",
+        )
+    }
+
+    private fun walletReset(now: Long): AgentResult {
+        expenses.resetCash(now)
+        return AgentResult("wallet_reset", "Billetera y compras de hoy reiniciadas.")
     }
 
     private fun reminderSet(arguments: Map<String, Any>, now: Long): AgentResult {

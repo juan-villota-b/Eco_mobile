@@ -132,6 +132,7 @@ data class UiState(
     val lastAction: String = "",
     val handsFree: Boolean = false,
     val cameraActive: Boolean = false,
+    val torchOn: Boolean = false,
     val advanced: Boolean = false,
     val busy: Boolean = false,
     val initialized: Boolean = false,
@@ -172,6 +173,7 @@ interface EcoActions {
     fun onRepeat()
     fun onTextCommand(text: String)
     fun onCameraToggle()
+    fun onToggleTorch()
     fun onCameraFrame(bitmap: Bitmap)
     fun onCameraError(message: String)
     fun onSample(sample: String)

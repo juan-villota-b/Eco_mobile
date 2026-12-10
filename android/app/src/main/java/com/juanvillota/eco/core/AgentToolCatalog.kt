@@ -18,6 +18,14 @@ data class ToolSpec(
     val implementation: String,
 )
 
+/** A skill groups tools and explains when the agent should call the group. */
+data class SkillSpec(
+    val id: String,
+    val name: String,
+    val whenToUse: String,
+    val tools: List<ToolSpec>,
+)
+
 /**
  * Tools exposed by Eco. The same catalog feeds the local agent prompt and the
  * developer view in "Avanzado", so what the user reads is what the agent sees.
@@ -26,8 +34,7 @@ data class ToolSpec(
  */
 object AgentToolCatalog {
 
-    val all: List<ToolSpec> = listOf(
-        ToolSpec(
+    val all: List<ToolSpec> = listOf(        ToolSpec(
             name = "time_now",
             title = "Hora y fecha",
             description = "Consulta la hora o la fecha del reloj del teléfono. No usa internet.",
@@ -136,8 +143,8 @@ object AgentToolCatalog {
         ),
         ToolSpec(
             name = "expense_add",
-            title = "Anotar gasto",
-            description = "Registra un gasto del día con monto y concepto.",
+            title = "Anotar compra",
+            description = "Anota una compra o gasto del día y lo descuenta del efectivo de la billetera.",
             parameters = listOf(
                 ToolParameter("amount", "número", true, "Monto en pesos."),
                 ToolParameter("concept", "texto", false, "Concepto; por defecto gasto."),
@@ -151,6 +158,31 @@ object AgentToolCatalog {
             description = "Suma los gastos anotados hoy.",
             query = """{"tool":"expense_total","args":{}}""",
             implementation = """AgentRoute("expense_total") → ExpenseStore.totalToday(now)""",
+        ),
+        ToolSpec(
+            name = "wallet_open",
+            title = "Abrir billetera del día",
+            description = "Registra el efectivo que tienes en el bolsillo al empezar el día.",
+            parameters = listOf(
+                ToolParameter("cash", "número", false, "Efectivo inicial en pesos."),
+                ToolParameter("from_count", "true|false", false, "Usar el total del conteo de billetes."),
+            ),
+            query = """{"tool":"wallet_open","args":{"cash":100000}}""",
+            implementation = """AgentRoute("wallet_open") → ExpenseStore.openCash(cash, now)""",
+        ),
+        ToolSpec(
+            name = "wallet_summary",
+            title = "Resumen de la billetera",
+            description = "Dice cuánto tenías, cuánto has gastado y cuánto te queda hoy.",
+            query = """{"tool":"wallet_summary","args":{}}""",
+            implementation = """AgentRoute("wallet_summary") → ExpenseStore.cashSummary(now)""",
+        ),
+        ToolSpec(
+            name = "wallet_reset",
+            title = "Reiniciar billetera",
+            description = "Borra el efectivo inicial y las compras de hoy.",
+            query = """{"tool":"wallet_reset","args":{}}""",
+            implementation = """AgentRoute("wallet_reset") → ExpenseStore.resetCash(now)""",
         ),
         ToolSpec(
             name = "count_start",
@@ -208,6 +240,23 @@ object AgentToolCatalog {
             implementation = """AgentRoute("camera_start" | "camera_stop")""",
         ),
         ToolSpec(
+            name = "torch",
+            title = "Flash de la cámara",
+            description = "Enciende o apaga la linterna de la cámara.",
+            parameters = listOf(
+                ToolParameter("on", "true|false", true, "Encender o apagar."),
+            ),
+            query = """{"tool":"torch","args":{"on":true}}""",
+            implementation = """AgentRoute("torch_on" | "torch_off") → UiState.torchOn""",
+        ),
+        ToolSpec(
+            name = "camera_settings",
+            title = "Ajustes de cámara",
+            description = "Abre la pantalla Avanzado para ajustar FPS, confianza o bajo consumo.",
+            query = """{"tool":"camera_settings","args":{}}""",
+            implementation = """AgentRoute("view_settings") → AdvancedScreen""",
+        ),
+        ToolSpec(
             name = "hands_free",
             title = "Manos libres",
             description = "Activa o desactiva la escucha continua.",
@@ -236,15 +285,101 @@ object AgentToolCatalog {
         ),
     )
 
+    /**
+     * Skills group tools by the part of the product they operate. The
+     * `whenToUse` line is what the agent reads before choosing a tool, and the
+     * Advanced screen shows the same text to a human.
+     */
+    val skills: List<SkillSpec> = listOf(
+        SkillSpec(
+            id = "asistente",
+            name = "Asistente general",
+            whenToUse = "Conversación, hora, fecha, ayuda y navegación básica.",
+            tools = listOfNotNull(
+                byName("time_now"),
+                byName("help"),
+            ),
+        ),
+        SkillSpec(
+            id = "recordatorios",
+            name = "Recordatorios y alarmas",
+            whenToUse = "Cuando el usuario pide recordar algo, una alarma o un temporizador.",
+            tools = listOfNotNull(
+                byName("reminder"),
+                byName("reminder_clock"),
+                byName("reminder_list"),
+                byName("reminder_cancel"),
+            ),
+        ),
+        SkillSpec(
+            id = "camara",
+            name = "Cámara y flash",
+            whenToUse = "Cuando pide encender, apagar, alumbrar o configurar la cámara.",
+            tools = listOfNotNull(
+                byName("camera"),
+                byName("torch"),
+                byName("camera_settings"),
+            ),
+        ),
+        SkillSpec(
+            id = "billetes",
+            name = "Billetes y conteo",
+            whenToUse = "Cuando pregunta qué billete ve, quiere contar billetes o consultar el conteo.",
+            tools = listOfNotNull(
+                byName("inspect_money"),
+                byName("count_start"),
+                byName("count_add"),
+                byName("count_stop"),
+                byName("count_total"),
+            ),
+        ),
+        SkillSpec(
+            id = "billetera",
+            name = "Billetera y compras",
+            whenToUse = "Al empezar el día con efectivo, en cada compra y al consultar cuánto queda.",
+            tools = listOfNotNull(
+                byName("wallet_open"),
+                byName("expense_add"),
+                byName("expense_total"),
+                byName("expense_list"),
+                byName("wallet_summary"),
+                byName("wallet_reset"),
+            ),
+        ),
+        SkillSpec(
+            id = "calculadora",
+            name = "Calculadora",
+            whenToUse = "Para sumar, restar, multiplicar, dividir, porcentajes o vueltas.",
+            tools = listOfNotNull(
+                byName("math"),
+                byName("percent"),
+                byName("change"),
+            ),
+        ),
+        SkillSpec(
+            id = "sistema",
+            name = "Sistema y configuración",
+            whenToUse = "Para estado del equipo, ajustes, manos libres y pantallas de Eco.",
+            tools = listOfNotNull(
+                byName("system_status"),
+                byName("open"),
+                byName("hands_free"),
+            ),
+        ),
+    )
+
     fun byName(name: String): ToolSpec? = all.firstOrNull {
         it.name.equals(name, ignoreCase = true)
     }
 
     /** Compact schema used by the local model's JSON protocol. */
-    fun prompt(): String = all.joinToString("\n") { tool ->
-        val params = tool.parameters.joinToString(", ") { p ->
-            "${p.name}:${p.type}" + if (p.required) "" else "?"
+    fun prompt(): String = skills.joinToString("\n\n") { skill ->
+        val tools = skill.tools.joinToString("\n") { tool ->
+            val params = tool.parameters.joinToString(", ") { p ->
+                "${p.name}:${p.type}" + if (p.required) "" else "?"
+            }
+            if (params.isEmpty()) "  - ${tool.name}" else "  - ${tool.name} {$params}"
         }
-        if (params.isEmpty()) tool.name else "${tool.name} {$params}"
+        "SKILL ${skill.id}: ${skill.whenToUse}\n$tools"
     }
 }

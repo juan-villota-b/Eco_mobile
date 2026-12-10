@@ -14,6 +14,15 @@ data class Expense(
     val at: Long,
 )
 
+/** Cash-on-hand picture for the current day. */
+data class CashSummary(
+    val openingCash: Long,
+    val spent: Long,
+    val remaining: Long,
+    val purchases: Int,
+    val openedAt: Long,
+)
+
 /** Persistent expense log used by the deterministic agent. */
 class ExpenseStore(path: File?) {
     constructor(context: Context) : this(File(context.filesDir, "eco/expenses.json"))
@@ -21,6 +30,8 @@ class ExpenseStore(path: File?) {
     private val lock = Any()
     private val items = ArrayList<Expense>()
     private var nextId = 1
+    private var openingCash = 0L
+    private var openingAt = 0L
     private val path: File? = path
 
     init {
@@ -61,6 +72,46 @@ class ExpenseStore(path: File?) {
 
     fun total(): Long = synchronized(lock) { items.sumOf { it.amount } }
 
+    /** Opens the day with the cash the person has in their pocket. */
+    fun openCash(cash: Long, now: Long = System.currentTimeMillis()): CashSummary =
+        synchronized(lock) {
+            openingCash = cash.coerceAtLeast(0L)
+            openingAt = now
+            save()
+            summaryLocked(now)
+        }
+
+    fun cashSummary(now: Long = System.currentTimeMillis()): CashSummary = synchronized(lock) {
+        summaryLocked(now)
+    }
+
+    fun resetCash(now: Long = System.currentTimeMillis()): CashSummary = synchronized(lock) {
+        openingCash = 0L
+        openingAt = 0L
+        items.removeAll { sameDay(it.at, now) }
+        save()
+        summaryLocked(now)
+    }
+
+    private fun summaryLocked(now: Long): CashSummary {
+        val spent = items.filter { sameDay(it.at, now) }.sumOf { it.amount }
+        val openedToday = openingAt > 0L && sameDay(openingAt, now)
+        val cash = if (openedToday) openingCash else 0L
+        return CashSummary(
+            openingCash = cash,
+            spent = spent,
+            remaining = if (openedToday) cash - spent else 0L,
+            purchases = items.count { sameDay(it.at, now) },
+            openedAt = if (openedToday) openingAt else 0L,
+        )
+    }
+
+    private fun sameDay(at: Long, now: Long): Boolean {
+        val zone = ZoneId.systemDefault()
+        return Instant.ofEpochMilli(at).atZone(zone).toLocalDate() ==
+            Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    }
+
     fun clear(): Int = synchronized(lock) {
         val count = items.size
         items.clear()
@@ -70,6 +121,8 @@ class ExpenseStore(path: File?) {
 
     private fun load() {
         val payload = JsonSupport.parseObject(JsonSupport.readText(path)) ?: return
+        openingCash = payload.long("opening_cash") ?: 0L
+        openingAt = payload.long("opening_at") ?: 0L
         val raw = payload.array("expenses") ?: return
         val loaded = ArrayList<Expense>()
         for (element in raw) {
@@ -89,6 +142,8 @@ class ExpenseStore(path: File?) {
     private fun save() {
         if (path == null) return
         val payload = JsonSupport.objOf(
+            "opening_cash" to openingCash,
+            "opening_at" to openingAt,
             "expenses" to items.map {
                 JsonSupport.objOf(
                     "id" to it.id,

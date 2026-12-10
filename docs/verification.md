@@ -463,3 +463,102 @@ siendo determinísticos y exactos.
 |---|---:|---|
 | `android/app/build/outputs/apk/debug/app-debug.apk` | 180.944.582 B | `cb74e3977d314af55a24c6a5945e886be91683f3fefe728c1614139c69f897a1` |
 | `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.289.475 B | `4c7694d187ff6df295e50f08e521e5f4c6fcf4a5746f3dd24bf3bb71e933f735` |
+
+## Skills, billetera y cámara por grupos (2026-12-09 cierre)
+
+### Arquitectura de skills
+
+`AgentToolCatalog` ahora agrupa las tools en skills con una frase de cuándo
+usarlas. La pantalla **Avanzado → Herramientas del agente** muestra el mismo
+catálogo que lee el agente:
+
+| Skill | Tools |
+|---|---|
+| Asistente general | `time_now`, `help` |
+| Recordatorios y alarmas | `reminder`, `reminder_clock`, `reminder_list`, `reminder_cancel` |
+| Cámara y flash | `camera`, `torch`, `camera_settings` |
+| Billetes y conteo | `inspect_money`, `count_start`, `count_add`, `count_stop`, `count_total` |
+| Billetera y compras | `wallet_open`, `expense_add`, `expense_total`, `expense_list`, `wallet_summary`, `wallet_reset` |
+| Calculadora | `math`, `percent`, `change` |
+| Sistema y configuración | `system_status`, `open`, `hands_free` |
+
+Cada tool muestra parámetros, query JSON e implementación interna. El prompt
+del protocolo JSON se construye desde este catálogo, no desde una lista
+paralela.
+
+**Decisión de diseño:** no se creó una tool por denominación de billete. La
+denominación es un dato que devuelve `inspect_money`; una tool por billete
+duplicaría la misma capacidad siete veces y confundiría al modelo. La skill
+`billetes` agrupa las capacidades reales: identificar, iniciar, agregar,
+terminar y totalizar.
+
+### Billetera del día
+
+`ExpenseStore` ahora guarda el efectivo inicial y calcula:
+
+- efectivo con el que empezó el día;
+- total gastado hoy;
+- cuánto queda (o cuánto falta);
+- número de compras.
+
+Comandos comprobados en el emulador:
+
+```text
+Empecé el día con cien mil pesos
+→ tool · wallet | Billetera abierta con cien mil pesos.
+
+Gasté veinte mil en taxi
+→ tool · wallet | Anoté veinte mil pesos en taxi. Hoy llevas veinte mil
+  pesos en gastos. Te quedan ochenta mil pesos.
+
+¿Cuánto me queda?
+→ tool · wallet | Tenías cien mil pesos, has gastado veinte mil pesos en
+  1 compra. Te quedan ochenta mil pesos.
+```
+
+También acepta abrir la billetera desde el conteo de billetes:
+`Abre la billetera con el conteo` usa `Ledger.snapshot().total`.
+
+### Cámara y flash
+
+- `camera {"on":true|false}` enciende/apaga.
+- `torch {"on":true|false}` controla el flash mediante `UiState.torchOn`; la
+  cámara se enciende si estaba apagada.
+- `camera_settings {}` abre Avanzado para FPS, confianza y bajo consumo.
+- Verificado por texto: `Prende el flash` → `tool · camera` + “Enciendo el
+  flash.”, sin crash.
+
+### Bug de idioma corregido
+
+`SpanishNumbers.amountToWords(100_000)` devolvía “ciento mil pesos”; ahora
+devuelve “cien mil pesos”, igual que la denominación hablada del billete.
+
+### Comandos y resultados de la corrida
+
+```bash
+./gradlew :app:testDebugUnitTest --console=plain
+# exit 0 — 126 tests, 0 failures, 0 errors
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+# exit 0 — 15/15, 0 failed, 0 skipped
+./gradlew :app:lintDebug --console=plain
+# exit 0 — 0 errors
+./gradlew :app:assembleRelease --console=plain
+# exit 0
+```
+
+### APK de esta corrida
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.944.582 B | `e6319b3f6b14baaac2d55de070041691613d3124a4c2055b5a824e2a9179e352` |
+| `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.293.571 B | `780eb893ceff6bf56b825542460fa19a4d7295a76d281d248b17ad9af8bbd8a1` |
+
+### Límites
+
+- El clima queda fuera: requiere proveedor, ubicación y una decisión de
+  privacidad; no se inventó una tool que prometa datos que no puede dar.
+- El 350M sigue usando el planner local para elegir tools; el protocolo de
+  selección por LLM está listo para el 1.2B (`LlmPort.supportsTools`).
+- La voz real, el flash físico y la billetera en el Infinix quedan por validar
+  en el teléfono.

@@ -61,4 +61,38 @@ class ExpenseStoreTest {
         assertTrue(store.all().isEmpty())
         assertEquals(1, store.add(1_000L, "algo", now = dayOne).id)
     }
+
+    @Test
+    fun walletTracksOpeningCashSpentAndRemaining() {
+        val path = File(dir(), "expenses.json")
+        val store = ExpenseStore(path)
+        assertEquals(0L, store.cashSummary(dayOne).openingCash)
+        store.openCash(100_000L, now = dayOne)
+        store.add(20_000L, "taxi", now = dayOne)
+        store.add(15_000L, "almuerzo", now = dayOne)
+        val summary = store.cashSummary(dayOne)
+        assertEquals(100_000L, summary.openingCash)
+        assertEquals(35_000L, summary.spent)
+        assertEquals(65_000L, summary.remaining)
+        assertEquals(2, summary.purchases)
+
+        val reloaded = ExpenseStore(path)
+        assertEquals(65_000L, reloaded.cashSummary(dayOne).remaining)
+        reloaded.resetCash(dayOne)
+        val reset = reloaded.cashSummary(dayOne)
+        assertEquals(0L, reset.openingCash)
+        assertEquals(0L, reset.spent)
+        assertTrue(reloaded.today(dayOne).isEmpty())
+    }
+
+    @Test
+    fun oldOpeningDoesNotLeakIntoTheNextDay() {
+        val store = ExpenseStore(null as File?)
+        store.openCash(50_000L, now = dayOne)
+        store.add(10_000L, "pan", now = dayOne)
+        val nextDay = store.cashSummary(dayTwo)
+        assertEquals(0L, nextDay.openingCash)
+        assertEquals(0L, nextDay.remaining)
+        assertEquals(0L, nextDay.spent)
+    }
 }

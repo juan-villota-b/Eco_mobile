@@ -408,7 +408,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
 
     override fun onCameraToggle() {
         if (_state.value.cameraActive) {
-            _state.update { it.copy(cameraActive = false) }
+            _state.update { it.copy(cameraActive = false, torchOn = false) }
             return
         }
         if (!hasCamera()) {
@@ -416,6 +416,20 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
             requestPermissions(arrayOf(Manifest.permission.CAMERA))
         } else {
             _state.update { it.copy(cameraActive = true) }
+        }
+    }
+
+    override fun onToggleTorch() {
+        if (!hasCamera()) {
+            pendingCamera = true
+            requestPermissions(arrayOf(Manifest.permission.CAMERA))
+            return
+        }
+        _state.update {
+            it.copy(
+                cameraActive = true,
+                torchOn = !it.torchOn,
+            )
         }
     }
 
@@ -453,6 +467,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         _state.update {
             it.copy(
                 cameraActive = false,
+                torchOn = false,
                 statusDetail = "Cámara: $message",
                 snackbar = "No se pudo abrir la cámara: $message",
             )
@@ -944,7 +959,16 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     requestPermissions(arrayOf(Manifest.permission.CAMERA))
                 }
             }
-            "camera_stop" -> _state.update { it.copy(cameraActive = false) }
+            "camera_stop" -> _state.update { it.copy(cameraActive = false, torchOn = false) }
+            "torch_on" -> {
+                if (hasCamera()) {
+                    _state.update { it.copy(cameraActive = true, torchOn = true) }
+                } else {
+                    pendingCamera = true
+                    requestPermissions(arrayOf(Manifest.permission.CAMERA))
+                }
+            }
+            "torch_off" -> _state.update { it.copy(torchOn = false) }
             "hands_free_start" -> {
                 if (!_state.value.handsFree) onHandsFreeToggle()
             }

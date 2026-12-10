@@ -32,6 +32,7 @@ internal object PreviewEcoActions : EcoActions {
     override fun onRepeat() = Unit
     override fun onTextCommand(text: String) = Unit
     override fun onCameraToggle() = Unit
+    override fun onToggleTorch() = Unit
     override fun onCameraFrame(bitmap: Bitmap) = Unit
     override fun onCameraError(message: String) = Unit
     override fun onSample(sample: String) = Unit

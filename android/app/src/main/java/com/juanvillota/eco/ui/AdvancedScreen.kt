@@ -616,8 +616,21 @@ private fun ToolsSection() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AgentToolCatalog.all.forEach { tool ->
-            ToolRow(tool = tool)
+        AgentToolCatalog.skills.forEach { skill ->
+            Text(
+                text = skill.name,
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = skill.whenToUse,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            skill.tools.forEach { tool ->
+                ToolRow(tool = tool)
+            }
         }
     }
 }

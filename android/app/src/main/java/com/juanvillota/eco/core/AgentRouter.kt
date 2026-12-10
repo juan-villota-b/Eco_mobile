@@ -36,6 +36,29 @@ internal object AgentRouter {
     private val cameraStopPattern = Regex(
         """\b(apaga|apagar|deten|detener|cierra|cerrar|para|parar)\b[^.?!]*\bcamara\b""",
     )
+    private val cameraSettingsPattern = Regex(
+        """\b(ajustes|configuracion|configurar|opciones)\b[^.?!]*\bcamara\b""" +
+            """|\bcamara\b[^.?!]*\b(ajustes|configuracion)\b""",
+    )
+    private val torchOnPattern = Regex(
+        """\b(prende|prender|enciende|encender|activa|activar)\b[^.?!]*\b(flash|linterna)\b""",
+    )
+    private val torchOffPattern = Regex(
+        """\b(apaga|apagar|desactiva|desactivar|quita|quitar|deten|detener)\b[^.?!]*""" +
+            """\b(flash|linterna)\b""",
+    )
+    private val walletOpenPattern = Regex(
+        """\b(empece|empezar|iniciar|abre|abrir|tengo|traigo|cargo)\b[^.?!]*""" +
+            """\b(dia|bolsillo|billetera|efectivo|caja)\b""",
+    )
+    private val walletSummaryPattern = Regex(
+        """\b(cuanto (dinero )?(tenia|habia)|cuanto me queda|balance""" +
+            """|resumen (de la )?billetera|como va la billetera|estado de la billetera)\b""",
+    )
+    private val walletResetPattern = Regex(
+        """\b(reinicia|reiniciar|borra|borrar|cierra|cerrar|limpia|limpiar)\b""" +
+            """[^.?!]*\b(billetera|caja|dia)\b""",
+    )
     private val handsFreeStartPattern = Regex(
         """\b(activa|activar|modo|enciende|encender)\b[^.?!]*\bmanos\s+libres\b""",
     )
@@ -190,6 +213,9 @@ internal object AgentRouter {
         if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
         if (cameraStartPattern.containsMatchIn(folded)) return AgentRoute("camera_start")
         if (cameraStopPattern.containsMatchIn(folded)) return AgentRoute("camera_stop")
+        if (cameraSettingsPattern.containsMatchIn(folded)) return AgentRoute("view_settings")
+        if (torchOnPattern.containsMatchIn(folded)) return AgentRoute("torch_on")
+        if (torchOffPattern.containsMatchIn(folded)) return AgentRoute("torch_off")
         if (handsFreeStartPattern.containsMatchIn(folded)) return AgentRoute("hands_free_start")
         if (handsFreeStopPattern.containsMatchIn(folded)) return AgentRoute("hands_free_stop")
         if (stopAudioPattern.containsMatchIn(folded)) return AgentRoute("stop_audio")
@@ -201,6 +227,22 @@ internal object AgentRouter {
         if (viewAdvancedPattern.containsMatchIn(folded)) return AgentRoute("view_advanced")
         if (viewNowPattern.containsMatchIn(folded)) return AgentRoute("view_now")
         if (systemStatusPattern.containsMatchIn(folded)) return AgentRoute("system_status")
+
+        if (walletSummaryPattern.containsMatchIn(folded)) return AgentRoute("wallet_summary")
+        if (walletResetPattern.containsMatchIn(folded)) return AgentRoute("wallet_reset")
+        if (walletOpenPattern.containsMatchIn(folded)) {
+            val amounts = SpanishNumbers.amounts(text, AMOUNT_MIN)
+            if (amounts.isNotEmpty()) {
+                return AgentRoute("wallet_open", mapOf("cash" to amounts.first()))
+            }
+            if (Regex("""\b(conteo|contado|contados|billetes)\b""").containsMatchIn(folded)) {
+                return AgentRoute("wallet_open", mapOf("from_count" to true))
+            }
+            return AgentRoute(
+                "none",
+                content = "Dime con cuánto efectivo empiezas. Por ejemplo: empecé el día con cien mil pesos.",
+            )
+        }
 
         if (expenseTotalEarlyPattern.containsMatchIn(folded)) return AgentRoute("expense_total")
         if (countTotalPattern.containsMatchIn(folded)) return AgentRoute("count_total")

@@ -123,6 +123,43 @@ class AgentEngineTest {
     }
 
     @Test
+    fun tracksWalletCashPurchasesAndRemaining() = runTest {
+        val h = harness()
+        val opened = h.engine.handle("Empecé el día con cien mil pesos")
+        assertEquals("wallet_open", opened.action)
+        assertTrue(opened.spoken.contains("cien mil pesos"))
+
+        val purchase = h.engine.handle("Gasté veinte mil en taxi")
+        assertEquals("expense_add", purchase.action)
+        assertTrue(purchase.spoken.contains("Te quedan ochenta mil pesos"))
+
+        val summary = h.engine.handle("¿Cuánto me queda?")
+        assertEquals("wallet_summary", summary.action)
+        assertTrue(summary.spoken.contains("cien mil pesos"))
+        assertTrue(summary.spoken.contains("veinte mil pesos"))
+        assertTrue(summary.spoken.contains("ochenta mil pesos"))
+    }
+
+    @Test
+    fun controlsTheCameraTorch() = runTest {
+        val h = harness()
+        assertEquals("torch_on", h.engine.handle("Prende el flash").action)
+        assertEquals("torch_off", h.engine.handle("Apaga la linterna").action)
+    }
+
+    @Test
+    fun opensTheWalletFromTheCountedCash() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        h.engine.handle("Empieza a contar")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Termina de contar")
+        val opened = h.engine.handle("Abre la billetera con el conteo")
+        assertEquals("wallet_open", opened.action)
+        assertTrue(opened.spoken.contains("veinte mil pesos"))
+        assertEquals(20_000L, h.expenses.cashSummary(h.now).openingCash)
+    }
+
+    @Test
     fun createsReminderWithAlarmMetadataAndListsIt() = runTest {
         val h = harness()
         val created = h.engine.handle("Recuérdame a las 4 y media de la mañana tomar agua")

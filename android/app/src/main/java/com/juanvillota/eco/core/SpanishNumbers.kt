@@ -335,6 +335,7 @@ object SpanishNumbers {
 
     private fun belowThousand(value: Int): String {
         if (value < 100) return belowHundred(value)
+        if (value == 100) return "cien"
         val hundredsValue = value / 100
         val rest = value % 100
         val base = if (hundredsValue == 1) "ciento" else hundreds.getValue(hundredsValue * 100)

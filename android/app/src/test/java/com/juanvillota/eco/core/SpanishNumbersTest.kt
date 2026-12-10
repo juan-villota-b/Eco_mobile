@@ -56,6 +56,7 @@ class SpanishNumbersTest {
         assertEquals("veintiún mil pesos", SpanishNumbers.amountToWords(21_000L))
         assertEquals("veinticinco mil pesos", SpanishNumbers.amountToWords(25_000L))
         assertEquals("sesenta mil pesos", SpanishNumbers.amountToWords(60_000L))
+        assertEquals("cien mil pesos", SpanishNumbers.amountToWords(100_000L))
         assertEquals("ciento veinte mil pesos", SpanishNumbers.amountToWords(120_000L))
         assertEquals("un millón de pesos", SpanishNumbers.amountToWords(1_000_000L))
         assertEquals("dos millones de pesos", SpanishNumbers.amountToWords(2_000_000L))

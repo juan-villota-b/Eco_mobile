@@ -46,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -242,7 +241,6 @@ private fun LiveBand(
     }
     val executor = remember { Executors.newSingleThreadExecutor() }
     var camera by remember { mutableStateOf<Camera?>(null) }
-    var torch by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(executor) {
         onDispose {
             runCatching { camera?.cameraControl?.enableTorch(false) }
@@ -307,8 +305,8 @@ private fun LiveBand(
         }
     }
 
-    LaunchedEffect(torch, camera) {
-        runCatching { camera?.cameraControl?.enableTorch(torch) }
+    LaunchedEffect(state.torchOn, camera) {
+        runCatching { camera?.cameraControl?.enableTorch(state.torchOn) }
     }
 
     val detection = state.vision.detections.maxByOrNull { it.confidence }
@@ -355,8 +353,8 @@ private fun LiveBand(
             state = state,
             detection = detection,
             candidate = candidate,
-            torch = torch,
-            onTorchToggle = { torch = !torch },
+            torch = state.torchOn,
+            onTorchToggle = actions::onToggleTorch,
         )
     }
 }
