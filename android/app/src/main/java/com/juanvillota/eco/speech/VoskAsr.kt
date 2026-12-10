@@ -1,6 +1,7 @@
 package com.juanvillota.eco.speech
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioRecord
@@ -534,6 +535,7 @@ class VoskAsr(private val context: Context) {
     // Microphone and audio effects
     // ---------------------------------------------------------------------
 
+    @SuppressLint("MissingPermission")
     private fun openAudioRecord(): AudioRecord {
         val minimum = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
