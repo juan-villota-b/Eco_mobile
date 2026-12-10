@@ -37,16 +37,12 @@ check_size "$ASSETS/samples/20000.jpg" 23184 "samples/20000.jpg"
 check_size "$ASSETS/samples/10000.jpg" 36584 "samples/10000.jpg"
 check_size "$ASSETS/samples/dos-billetes.jpg" 33154 "samples/dos-billetes.jpg"
 
-printf '\n== Vosk ==\n'
-VOSK_ZIP="$ASSETS/vosk/vosk-model-small-es-0.42.zip"
-check_size "$VOSK_ZIP" 39817833 "vosk-model-small-es-0.42.zip"
-if [[ -f "$VOSK_ZIP" ]]; then
-  if unzip -l "$VOSK_ZIP" 2>/dev/null | grep -q 'vosk-model-small-es-0.42/conf/model.conf'; then
-    printf 'OK  %-38s contiene conf/model.conf\n' "vosk zip"
-  else
-    fail "el zip de Vosk no contiene vosk-model-small-es-0.42/conf/model.conf"
-  fi
-fi
+printf '\n== ASR ==\n'
+check_size "$ROOT/android/app/libs/sherpa-onnx.aar" 42076452 "sherpa-onnx.aar"
+check_size "$ASSETS/asr/moonshine-es/encoder_model.ort" 20964320 "encoder_model.ort"
+check_size "$ASSETS/asr/moonshine-es/decoder_model_merged.ort" 43612200 "decoder_model_merged.ort"
+check_size "$ASSETS/asr/moonshine-es/tokens.txt" 532090 "tokens.txt"
+check_size "$ASSETS/asr/silero_vad.onnx" 643854 "silero_vad.onnx"
 
 printf '\n== Contratos ONNX ==\n'
 PYTHON="${PYTHON:-python3}"

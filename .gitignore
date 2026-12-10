@@ -18,6 +18,8 @@ models/*
 !models/README.md
 android/app/src/main/assets/vision/*.onnx
 android/app/src/main/assets/vosk/*.zip
+android/app/src/main/assets/asr/
+android/app/libs/*.aar
 android/app/src/main/assets/llm/*.gguf
 *.gguf
 *.onnx

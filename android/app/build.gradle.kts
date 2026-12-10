@@ -63,6 +63,9 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            // The sherpa AAR ships every ABI; keep only the two supported here.
+            // x86 also carries a duplicate libonnxruntime.so from that AAR.
+            excludes += listOf("lib/x86/**", "lib/armeabi-v7a/**")
         }
     }
 
@@ -96,7 +99,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
-    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation(files("libs/sherpa-onnx.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")

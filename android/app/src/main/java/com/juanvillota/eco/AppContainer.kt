@@ -13,7 +13,7 @@ import com.juanvillota.eco.platform.DiagnosticsExporter
 import com.juanvillota.eco.platform.NotificationHelper
 import com.juanvillota.eco.platform.ReminderScheduler
 import com.juanvillota.eco.speech.AndroidTts
-import com.juanvillota.eco.speech.VoskAsr
+import com.juanvillota.eco.speech.SherpaAsr
 import com.juanvillota.eco.vision.VisionEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +32,7 @@ class AppContainer(context: Context) {
     val expenses = ExpenseStore(appContext)
     val vision = VisionEngine(appContext)
     val tts = AndroidTts(appContext)
-    val asr = VoskAsr(appContext)
+    val asr = SherpaAsr(appContext)
     val intentRouter = IntentRouter(appContext)
     val scheduler = ReminderScheduler(appContext, reminders)
     val diagnostics = DiagnosticsExporter(appContext)

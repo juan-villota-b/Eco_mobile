@@ -79,7 +79,7 @@ data class ModelFileUi(
 data class ModelsUi(
     val detector: ModelFileUi = ModelFileUi("billetes_detector.onnx", 0L, false),
     val classifier: ModelFileUi = ModelFileUi("billetes_classifier.onnx", 0L, false),
-    val vosk: ModelFileUi = ModelFileUi("vosk-model-small-es-0.42", 0L, false),
+    val asr: ModelFileUi = ModelFileUi("moonshine-base-es", 0L, false),
 )
 
 data class ReminderUi(
@@ -147,7 +147,7 @@ data class UiState(
 
 /**
  * Callbacks invoked by the UI. The ViewModel owns all state transitions; the
- * Compose layer never touches stores, ONNX or Vosk directly.
+ * Compose layer never touches stores, ONNX or ASR directly.
  */
 interface EcoActions {
     /** Toggles listening; kept for accessibility actions and compatibility. */

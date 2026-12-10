@@ -15,7 +15,7 @@ enum class AsrStatus { IDLE, PREPARING, LISTENING, PROCESSING, UNAVAILABLE, ERRO
 
 data class AsrState(
     val status: AsrStatus = AsrStatus.IDLE,
-    /** True while the Vosk model is being extracted from the APK asset. */
+    /** True while the ASR model is being extracted from the APK asset. */
     val preparing: Boolean = false,
     val message: String = "",
     val lastPartial: String = "",

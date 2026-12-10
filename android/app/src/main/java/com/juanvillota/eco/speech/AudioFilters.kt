@@ -6,14 +6,14 @@ import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Default capture rate shared with Vosk. */
+/** Default capture rate shared with the ASR engine. */
 const val AUDIO_SAMPLE_RATE = 16_000
 
 /**
  * Second-order Butterworth high-pass biquad (RBJ cookbook).
  *
  * Removes DC offset, handling rumble and low-frequency room noise before the
- * audio reaches Vosk. The filter keeps its state across frames, so callers must
+ * audio reaches the ASR engine. The filter keeps its state across frames, so callers must
  * feed contiguous 16-bit PCM frames and call [reset] at the start of every
  * capture session.
  *
@@ -95,7 +95,7 @@ class BiquadHighPass(
  * Afterwards the gate opens as soon as a frame is [openRatio] times louder than
  * the floor or above [loudOverrideRms], and stays open until the input has been
  * below [closeRatio] times the floor for [holdMillis]. While closed the frame is
- * filled with zeros, which keeps Vosk from decoding background chatter.
+ * filled with zeros, which keeps the ASR engine from decoding background chatter.
  *
  * The floor only adapts while the gate is closed, so speech cannot drag the
  * threshold up. This class is pure Kotlin and JVM-testable.
@@ -255,7 +255,7 @@ class LevelMeter(
 }
 
 /**
- * Capture pipeline applied before Vosk: high-pass, level metering and an
+ * Capture pipeline applied before ASR: high-pass, level metering and an
  * adaptive noise gate. One instance belongs to one capture session; [reset] is
  * available for reuse.
  */

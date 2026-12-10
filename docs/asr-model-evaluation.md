@@ -1,6 +1,6 @@
 # Evaluación de ASR para Eco
 
-Fecha: 2026-12-10. Estado: investigación, sin integración todavía.
+Fecha: 2026-12-10. Estado: integrado y probado en el Infinix.
 
 ## Situación actual
 
@@ -90,8 +90,22 @@ de Vosk o usar un modelo streaming de sherpa-onnx.
 - Runtime sherpa-onnx arm64: ~20–30 MB.
 - APK final estimado: +25–35 MB respecto al actual.
 
-## Decisión pendiente
+## Resultado en el Infinix
 
-La licencia no comercial de Moonshine es válida para el proyecto académico.
-Si Eco se distribuye comercialmente, elegir NeMo FastConformer ES o Whisper
-tiny, revisando la licencia del modelo y del runtime.
+Prueba instrumentada `SherpaTest` (2026-12-10):
+
+- Modelo copiado y cargado en **1.303 ms** (62,1 MB en `files/asr/moonshine-es`).
+- Transcripción del audio de 5,33 s: "No preguntes qué puede hacer tu país por
+ti. Pregunta qué puedes hacer qué por tu país."
+- Tiempo total del test: 8,2 s, incluyendo carga y decodificación.
+- Resultado: `tests=1, failures=0, errors=0`.
+
+El camino de micrófono reutiliza la captura y los filtros que ya usaba Vosk;
+VAD segmenta manos libres y push-to-talk bufferiza hasta soltar el botón.
+
+## Decisión
+
+Integrado Moonshine Base ES v2 con sherpa-onnx. La licencia no comercial es
+válida para el proyecto académico. Si Eco se distribuye comercialmente, elegir
+NeMo FastConformer ES o Whisper tiny, revisando la licencia del modelo y del
+runtime.

@@ -22,7 +22,7 @@ batería/temperatura) del router y la visión; el emulador no representa al tel�
 Migrar Eco a una app Android nativa que corra **todo en el teléfono**:
 
 - Detección de billetes con detector de una clase + clasificador de 7 clases.
-- Voz a texto offline con Vosk.
+- Voz a texto offline con Moonshine Base ES y sherpa-onnx.
 - Texto a voz local.
 - Agente determinístico para dinero, hora, conteo, recordatorios, vueltas y
   navegación.
@@ -44,7 +44,7 @@ Migrar Eco a una app Android nativa que corra **todo en el teléfono**:
 4. **Lo crítico no pasa por el LLM.** El LLM conversa y redacta; el dinero, la
    hora, el conteo y los recordatorios son determinísticos.
 5. **Kotlin + Compose** para UI y plataforma. **C++/JNI** para llama.cpp.
-   **Vosk** para ASR. **Android TTS** como base; Piper/sherpa-onnx como
+   **Moonshine Base ES** con sherpa-onnx para ASR. **Android TTS** como base; Piper/sherpa-onnx como
    evolución.
 6. **Emulador x86_64 + arm64-v8a** en el APK, para probar en emulador y quedar
    listo para el Infinix.
@@ -69,7 +69,7 @@ Dos variantes del Infinix Note 40 Pro:
 Presupuesto:
 
 - Visión: ~16 MB.
-- Vosk small: ~58 MB.
+- Moonshine Base ES: ~64 MB + runtime sherpa-onnx arm64.
 - TTS: variable; Android TTS no ocupa modelo propio.
 - LFM2.5-1.2B Q4_0: ~696 MB.
 - App + nativos: ~100–150 MB.
@@ -109,7 +109,7 @@ cómodo.
 | Dependencia | Uso |
 |---|---|
 | `com.microsoft.onnxruntime:onnxruntime-android:1.22.0` | Detector + clasificador |
-| `com.alphacephei:vosk-android:0.3.47` | ASR offline |
+| `sherpa-onnx.aar` (local, ABI arm64/x86_64) | ASR offline |
 | `androidx.camera:camera-*:1.4.2` | Cámara |
 | `androidx.compose:compose-bom:2025.06.01` | UI |
 | `llama.cpp` commit `882eca0` | LLM 1.2B |
@@ -181,7 +181,7 @@ y QA.
 
 ### Voz
 
-- Vosk small español: asset zip, extraído a `filesDir/vosk/`.
+- Moonshine Base ES: assets `asr/moonshine-es/`, copiado a `filesDir/asr/`.
 - TTS: Android `TextToSpeech` con locale `es-MX`/`es-CO`.
 - Piper/sherpa-onnx queda como fase posterior; la interfaz `TtsEngine` debe
   permitir cambiarlo sin tocar la UI.
@@ -196,7 +196,7 @@ y QA.
 |---|---|---|---|---|
 | `android-core` | `omos/android-core` | `.slim/worktrees/android-core` | `core/**`, `data/**`, tests JVM | Agente, números, horas, conteo, gastos, recordatorios, chats, métricas, ajustes |
 | `android-ui` | `omos/android-ui` | `.slim/worktrees/android-ui` | `ui/**`, `res/**` | Pantalla Ahora y Avanzado, tema, accesibilidad |
-| `android-ml` | `omos/android-ml` | `.slim/worktrees/android-ml` | `vision/**`, `speech/**`, `llm/**`, `android/llama/**`, `app/src/main/cpp/**`, assets | ONNX, Vosk, TTS, llama.cpp 1.2B, HUD |
+| `android-ml` | `omos/android-ml` | `.slim/worktrees/android-ml` | `vision/**`, `speech/**`, `llm/**`, `android/llama/**`, `app/src/main/cpp/**`, assets | ONNX, Moonshine/sherpa-onnx, TTS, HUD |
 | `android-qa` | `omos/android-qa` | `.slim/worktrees/android-qa` | `androidTest/**`, `tools/**`, `docs/**` | Pruebas instrumentadas, APK, rendimiento, evidencia |
 
 ### Reglas
@@ -277,7 +277,7 @@ estable; sin anuncios falsos.
 
 ### Fase 4 — Voz y LLM 1.2B
 
-- Vosk + extracción de modelo.
+- Moonshine + extracción de modelo.
 - TTS Android.
 - llama.cpp JNI + LFM2.5-1.2B.
 - Descarga/copia de modelo y streaming.
@@ -388,7 +388,7 @@ adb exec-out screencap -p > /tmp/opencode/eco.png
 | RAM del emulador | 2 GB, 4 cores; cerrar apps; no correr 1.2B en emulador |
 | llama.cpp no compila para x86_64 | Probar primero `arm64-v8a` y `x86_64` por separado; reducir variantes CPU |
 | ONNX no rinde en emulador | CPU/XNNPACK; comparar LiteRT/NCNN solo si hace falta |
-| Vosk no tiene español en el emulador | Es offline, no depende de Google; validar extracción del zip |
+| Moonshine no carga en el emulador | Es offline; validar extracción y ABI x86_64 |
 | TTS Android sin voz española | Fallback a texto; integrar Piper/sherpa después |
 | Falta de modelo 1.2B | Descarga o `adb push`; la app funciona sin LLM |
 | Conflictos de worktrees | Propiedad de archivos y contratos congelados antes de lanes |

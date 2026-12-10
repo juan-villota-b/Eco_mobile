@@ -13,6 +13,16 @@ import android.os.SystemClock
 import android.util.Log
 import com.juanvillota.eco.contract.AsrState
 import com.juanvillota.eco.contract.AsrStatus
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,27 +36,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import org.vosk.Model
-import org.vosk.Recognizer
-import java.io.BufferedInputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.util.zip.ZipInputStream
 import kotlin.math.abs
+import kotlin.math.min
 
 private const val TAG = "EcoAsr"
 
-private const val MODEL_ASSET = "vosk/vosk-model-small-es-0.42.zip"
-private const val MODEL_DIRECTORY = "vosk-model-small-es-0.42"
-private const val READY_MARKER = "vosk-model-small-es-0.42:1"
+private const val MODEL_ASSET_DIR = "asr/moonshine-es"
+private const val MODEL_DIRECTORY = "moonshine-es"
+private const val MODEL_MARKER = "moonshine-es:1"
+private const val VAD_ASSET = "asr/silero_vad.onnx"
 
-/** TTS and Vosk share this rate; keep capture and recognizer in sync. */
+/** TTS and ASR share this rate; keep capture and recognizer in sync. */
 private const val SAMPLE_RATE = AUDIO_SAMPLE_RATE
 
-/** 20 ms of 16-bit mono audio: small enough for fast level/gate decisions. */
+/** 20 ms of 16-bit mono audio: small enough for fast level decisions. */
 private const val FRAME_SAMPLES = 320
+
+/** Silero VAD expects 512-sample windows at 16 kHz. */
+private const val VAD_WINDOW = 512
 
 /** 0.2 s of 16-bit mono doubled, bounded below by two minimum buffers. */
 private const val RECORD_BUFFER_BYTES = 12_800
@@ -57,21 +64,24 @@ private const val LEVEL_INTERVAL_NANOS = 50_000_000L
 /** Do not emit a new state for imperceptible level changes. */
 private const val LEVEL_EPSILON = 0.01f
 
+private const val MIN_UTTERANCE_SAMPLES = SAMPLE_RATE / 5
+private const val MAX_UTTERANCE_SAMPLES = SAMPLE_RATE * 30
+
 private const val STOP_JOIN_TIMEOUT_MS = 700L
 private const val CLOSE_JOIN_TIMEOUT_MS = 1_000L
 
 /**
- * Offline Spanish ASR with Vosk. The small model ships inside the APK and is
- * extracted once to `filesDir/vosk/vosk-model-small-es-0.42`, guarded against
- * zip-slip and marked with a `.ready` file so a second launch only loads it.
+ * Offline Spanish ASR with sherpa-onnx and Moonshine Base ES v2.
  *
- * Capture is our own [AudioRecord] pipeline instead of Vosk's SpeechService:
- * 16 kHz mono PCM, a high-pass filter and an adaptive noise gate before the
- * [Recognizer]. One dedicated thread owns the recognizer while capturing, so
- * no native call is made concurrently. The microphone and audio effects are
- * released on every terminal path.
+ * The model is a 2026 language-specific Moonshine encoder/decoder pair. It is
+ * copied from `assets/asr/moonshine-es` to internal storage once, then decoded
+ * on CPU. Silero VAD segments hands-free audio into utterances; push-to-talk
+ * buffers the whole utterance and decodes it when the user releases the button.
+ *
+ * Capture reuses Eco's [AudioRecord] pipeline: 16 kHz mono PCM, a high-pass
+ * filter and an adaptive noise gate. No audio leaves the phone.
  */
-class VoskAsr(private val context: Context) {
+class SherpaAsr(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val state = MutableStateFlow(AsrState(status = AsrStatus.IDLE))
@@ -79,13 +89,12 @@ class VoskAsr(private val context: Context) {
 
     private val modelMutex = Mutex()
 
-    /** Guards native recognizer calls: only one thread may touch it at once. */
-    private val recognizerLock = Any()
-
+    /** Guards native recognizer/VAD calls and their release. */
+    private val nativeLock = Any()
     private val sessionLock = Any()
 
-    private var model: Model? = null
-    private var recognizer: Recognizer? = null
+    private var recognizer: OfflineRecognizer? = null
+    private var vad: Vad? = null
 
     @Volatile
     private var capture: CaptureSession? = null
@@ -96,21 +105,15 @@ class VoskAsr(private val context: Context) {
     /** Incremented for every capture; guards late results from old sessions. */
     private var generation = 0L
 
-    /**
-     * True while callbacks from a cancelled session must be ignored. Set by
-     * [stop], cleared by [startListening]; [finish] deliberately keeps
-     * delivering because the captured utterance belongs to the user.
-     */
     @Volatile
     private var suppressCallbacks = false
 
     @Volatile
     private var lastDelivered = ""
 
-    /** True once the recognizer is loaded and the engine can listen. */
-    val ready: Boolean get() = recognizer != null && !closed
+    /** True once the recognizer and VAD are loaded. */
+    val ready: Boolean get() = recognizer != null && vad != null && !closed
 
-    /** One capture run: owns the recorder, its effects and the callback set. */
     private class CaptureSession(
         val generation: Long,
         val record: AudioRecord,
@@ -131,44 +134,113 @@ class VoskAsr(private val context: Context) {
         var thread: Thread? = null
     }
 
+    /** Growable float buffer for one utterance. */
+    private class SampleBuffer(initialCapacity: Int = SAMPLE_RATE * 8) {
+        private var data = FloatArray(initialCapacity)
+        var size: Int = 0
+            private set
+
+        fun append(source: FloatArray) {
+            ensure(source.size)
+            source.copyInto(data, size)
+            size += source.size
+        }
+
+        fun append(source: ShortArray, length: Int) {
+            ensure(length)
+            for (index in 0 until length) {
+                data[size + index] = source[index] / 32768f
+            }
+            size += length
+        }
+
+        fun toArray(): FloatArray = data.copyOf(size)
+
+        private fun ensure(extra: Int) {
+            if (size + extra <= data.size) return
+            var capacity = data.size
+            while (capacity < size + extra) capacity *= 2
+            data = data.copyOf(capacity)
+        }
+    }
+
     /**
-     * Extracts the packaged Vosk model when needed and loads it. Safe to call
-     * repeatedly and from several coroutines.
+     * Copies the packaged Moonshine model when needed and opens the recognizer
+     * and Silero VAD. Safe to call repeatedly and from several coroutines.
      */
     suspend fun ensureModel(): Boolean {
         if (closed) return false
-        if (recognizer != null) return true
+        if (ready) return true
         return modelMutex.withLock {
             if (closed) return@withLock false
-            if (recognizer != null) return@withLock true
+            if (ready) return@withLock true
             withContext(Dispatchers.IO) {
                 try {
                     state.value = AsrState(
                         status = AsrStatus.PREPARING,
                         preparing = true,
-                        message = "Preparando el modelo de voz…",
+                        message = "Preparando Moonshine…",
                     )
-                    val directory = extractModel()
-                    val loadedModel = Model(directory.absolutePath)
-                    val loadedRecognizer = try {
-                        Recognizer(loadedModel, SAMPLE_RATE.toFloat())
-                    } catch (error: Exception) {
-                        loadedModel.close()
+                    val directory = ensureModelDirectory()
+                    val config = OfflineRecognizerConfig(
+                        featConfig = FeatureConfig(
+                            sampleRate = SAMPLE_RATE,
+                            featureDim = 80,
+                        ),
+                        modelConfig = OfflineModelConfig(
+                            moonshine = OfflineMoonshineModelConfig(
+                                encoder = File(directory, "encoder_model.ort").absolutePath,
+                                mergedDecoder = File(
+                                    directory,
+                                    "decoder_model_merged.ort",
+                                ).absolutePath,
+                            ),
+                            tokens = File(directory, "tokens.txt").absolutePath,
+                            numThreads = 2,
+                            debug = false,
+                            provider = "cpu",
+                        ),
+                    )
+                    var loadedRecognizer: OfflineRecognizer? = null
+                    var loadedVad: Vad? = null
+                    try {
+                        loadedRecognizer = OfflineRecognizer(config = config)
+                        loadedVad = Vad(
+                            assetManager = context.assets,
+                            config = VadModelConfig(
+                                sileroVadModelConfig = SileroVadModelConfig(
+                                    model = VAD_ASSET,
+                                    threshold = 0.5f,
+                                    minSilenceDuration = 0.35f,
+                                    minSpeechDuration = 0.20f,
+                                    windowSize = VAD_WINDOW,
+                                    maxSpeechDuration = 15f,
+                                ),
+                                sampleRate = SAMPLE_RATE,
+                                numThreads = 1,
+                                provider = "cpu",
+                            ),
+                        )
+                    } catch (error: Throwable) {
+                        runCatching { loadedVad?.release() }
+                        runCatching { loadedRecognizer?.release() }
                         throw error
                     }
-                    model = loadedModel
-                    recognizer = loadedRecognizer
+                    synchronized(nativeLock) {
+                        recognizer = loadedRecognizer
+                        vad = loadedVad
+                    }
                     state.value = AsrState(status = AsrStatus.IDLE, message = "")
-                    Log.i(TAG, "Modelo Vosk listo en ${directory.absolutePath}")
+                    Log.i(TAG, "Modelo Moonshine listo en ${directory.absolutePath}")
                     true
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Throwable) {
-                    Log.e(TAG, "No se pudo cargar el modelo Vosk", error)
+                    Log.e(TAG, "No se pudo cargar Moonshine", error)
                     closeModel()
                     state.value = AsrState(
                         status = AsrStatus.ERROR,
-                        message = "No se pudo cargar el modelo de voz: ${error.message ?: "error desconocido"}",
+                        message = "No se pudo cargar la voz: ${error.message ?: "error desconocido"}",
                     )
                     false
                 }
@@ -197,8 +269,7 @@ class VoskAsr(private val context: Context) {
             return false
         }
 
-        val currentRecognizer = recognizer
-        if (currentRecognizer == null) {
+        if (!ready) {
             state.value = AsrState(
                 status = AsrStatus.PREPARING,
                 preparing = true,
@@ -214,9 +285,7 @@ class VoskAsr(private val context: Context) {
 
             suppressCallbacks = false
             lastDelivered = ""
-            runCatching {
-                synchronized(recognizerLock) { currentRecognizer.reset() }
-            }
+            runCatching { synchronized(nativeLock) { vad?.reset() } }
 
             val record = try {
                 openAudioRecord()
@@ -234,7 +303,7 @@ class VoskAsr(private val context: Context) {
 
             generation += 1
             val session = CaptureSession(
-                generation = this@VoskAsr.generation,
+                generation = this@SherpaAsr.generation,
                 record = record,
                 noiseSuppressor = noiseSuppressor,
                 echoCanceler = echoCanceler,
@@ -270,8 +339,7 @@ class VoskAsr(private val context: Context) {
 
     /**
      * Ends a push-to-talk capture and delivers the final utterance. Unlike
-     * [stop] this must not discard the audio already captured: the capture
-     * thread drains the recorder buffer and calls `Recognizer.finalResult`.
+     * [stop] this must not discard the audio already captured.
      */
     fun finish() {
         if (closed) return
@@ -306,9 +374,7 @@ class VoskAsr(private val context: Context) {
                 synchronized(sessionLock) {
                     if (capture === session) capture = null
                 }
-                runCatching {
-                    synchronized(recognizerLock) { recognizer?.reset() }
-                }
+                runCatching { synchronized(nativeLock) { vad?.reset() } }
             } else {
                 Log.w(TAG, "El hilo de captura no terminó en $STOP_JOIN_TIMEOUT_MS ms")
             }
@@ -333,11 +399,11 @@ class VoskAsr(private val context: Context) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
         val filters = AudioFilters(SAMPLE_RATE)
         val frame = ShortArray(FRAME_SAMPLES)
-        val transcript = TranscriptAccumulator()
-        var endpoint = false
-        var finalText: String? = null
+        val utterance = SampleBuffer()
+        val vadWindow = FloatArray(VAD_WINDOW)
+        var vadCount = 0
         var failure: String? = null
-        var lastPartialText = ""
+        var decoded: String? = null
         var lastLevelAt = 0L
 
         try {
@@ -358,61 +424,59 @@ class VoskAsr(private val context: Context) {
                     publishLevel(level)
                 }
 
-                var detected = false
-                var detectedText: String? = null
-                var partial: String? = null
-                synchronized(recognizerLock) {
-                    val active = recognizer
-                    if (active == null) {
-                        failure = "el modelo de voz se cerró"
-                    } else {
-                        detected = active.acceptWaveForm(frame, read)
-                        if (detected) {
-                            detectedText = parseText(active.result, "text")
-                        } else {
-                            partial = parseText(active.partialResult, "partial")
+                if (session.holdToTalk) {
+                    utterance.append(frame, read)
+                    if (session.finishRequested) break
+                    if (utterance.size >= MAX_UTTERANCE_SAMPLES) {
+                        Log.w(TAG, "Utterance push-to-talk truncada a 30 s")
+                        break
+                    }
+                    continue
+                }
+
+                var offset = 0
+                var endpoint = false
+                while (offset < read && !session.cancelled) {
+                    val take = min(VAD_WINDOW - vadCount, read - offset)
+                    for (index in 0 until take) {
+                        vadWindow[vadCount + index] = frame[offset + index] / 32768f
+                    }
+                    vadCount += take
+                    offset += take
+                    if (vadCount < VAD_WINDOW) continue
+
+                    val activeVad = synchronized(nativeLock) { vad }
+                    if (activeVad == null) {
+                        failure = "el detector de voz se cerró"
+                        break
+                    }
+                    activeVad.acceptWaveform(vadWindow)
+                    if (!activeVad.empty()) {
+                        val segment = activeVad.front()
+                        activeVad.pop()
+                        if (segment.samples.size >= MIN_UTTERANCE_SAMPLES) {
+                            utterance.append(segment.samples)
+                            endpoint = true
                         }
                     }
+                    vadCount = 0
+                    if (endpoint) break
                 }
-                if (failure != null) break
-
-                if (!detected && partial != null && partial != lastPartialText) {
-                    lastPartialText = partial
-                    publishPartial(session, partial)
-                }
-
-                if (detected) {
-                    if (session.holdToTalk) {
-                        // A pause during a held push-to-talk must not become its
-                        // own turn: keep the segment and wait for the release.
-                        transcript.add(detectedText)
-                        lastPartialText = ""
-                        if (session.finishRequested) break
-                        continue
-                    }
-                    endpoint = true
-                    break
-                }
+                if (failure != null || endpoint) break
                 if (session.finishRequested) break
             }
 
-            if (!session.cancelled && failure == null && session.finishRequested && !endpoint) {
-                // Push-to-talk release: consume whatever the recorder already
-                // buffered before asking for the final hypothesis.
-                endpoint = drainPending(session, filters, frame, transcript)
-            }
-
             if (!session.cancelled && failure == null) {
-                finalText = synchronized(recognizerLock) {
-                    val active = recognizer
-                    if (active == null) {
-                        null
-                    } else {
-                        parseText(if (endpoint) active.result else active.finalResult, "text")
-                    }
+                if (session.holdToTalk && session.finishRequested) {
+                    drainPending(session, filters, utterance)
                 }
-                if (session.holdToTalk) {
-                    finalText = transcript.combine(finalText)
+                if (utterance.size >= MIN_UTTERANCE_SAMPLES) {
+                    decoded = transcribe(utterance.toArray())
+                } else if (!session.holdToTalk && !session.cancelled) {
+                    flushVad(utterance)
+                    if (utterance.size >= MIN_UTTERANCE_SAMPLES) {
+                        decoded = transcribe(utterance.toArray())
+                    }
                 }
             }
         } catch (error: Throwable) {
@@ -427,50 +491,75 @@ class VoskAsr(private val context: Context) {
             }
         }
 
-        deliverSessionResult(session, endpoint, finalText, failure)
+        deliverSessionResult(session, decoded, failure)
     }
 
-    /**
-     * Feeds audio still sitting in the recorder buffer to the recognizer.
-     * Returns true when Vosk detected an endpoint while draining.
-     */
+    /** Feeds audio still sitting in the recorder buffer before decoding. */
     private fun drainPending(
         session: CaptureSession,
         filters: AudioFilters,
-        frame: ShortArray,
-        transcript: TranscriptAccumulator,
-    ): Boolean {
-        while (!session.cancelled) {
-            val read = session.record.read(frame, 0, frame.size, AudioRecord.READ_NON_BLOCKING)
-            if (read <= 0) return false
+        utterance: SampleBuffer,
+    ) {
+        val frame = ShortArray(FRAME_SAMPLES)
+        while (!session.cancelled && utterance.size < MAX_UTTERANCE_SAMPLES) {
+            val read = session.record.read(
+                frame,
+                0,
+                frame.size,
+                AudioRecord.READ_NON_BLOCKING,
+            )
+            if (read <= 0) break
             filters.process(frame, read)
-            var detected = false
-            var detectedText: String? = null
-            synchronized(recognizerLock) {
-                val active = recognizer
-                if (active != null) {
-                    detected = active.acceptWaveForm(frame, read)
-                    if (detected) detectedText = parseText(active.result, "text")
-                }
-            }
-            if (detected) {
-                if (session.holdToTalk) {
-                    transcript.add(detectedText)
-                    continue
-                }
-                return true
+            utterance.append(frame, read)
+        }
+    }
+
+    /** Drains a final VAD segment when the capture stops exactly at silence. */
+    private fun flushVad(utterance: SampleBuffer) {
+        val activeVad = synchronized(nativeLock) { vad } ?: return
+        activeVad.flush()
+        while (!activeVad.empty()) {
+            val segment = activeVad.front()
+            activeVad.pop()
+            if (segment.samples.size >= MIN_UTTERANCE_SAMPLES) {
+                utterance.append(segment.samples)
             }
         }
-        return false
+    }
+
+    private fun transcribe(samples: FloatArray): String {
+        if (samples.isEmpty()) return ""
+        val activeRecognizer = synchronized(nativeLock) { recognizer } ?: return ""
+        val stream = activeRecognizer.createStream()
+        return try {
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            activeRecognizer.decode(stream)
+            activeRecognizer.getResult(stream).text.trim()
+        } finally {
+            runCatching { stream.release() }
+        }
+    }
+
+    /** Test hook: transcribes 16 kHz mono float samples without the microphone. */
+    internal fun transcribeSamples(samples: FloatArray, sampleRate: Int = SAMPLE_RATE): String {
+        if (!ready || samples.isEmpty()) return ""
+        val activeRecognizer = synchronized(nativeLock) { recognizer } ?: return ""
+        val stream = activeRecognizer.createStream()
+        return try {
+            stream.acceptWaveform(samples, sampleRate)
+            activeRecognizer.decode(stream)
+            activeRecognizer.getResult(stream).text.trim()
+        } finally {
+            runCatching { stream.release() }
+        }
     }
 
     /**
      * Runs after the microphone is released. State changes are coalesced so a
-     * late level/partial update cannot overwrite PROCESSING.
+     * late level update cannot overwrite PROCESSING.
      */
     private fun deliverSessionResult(
         session: CaptureSession,
-        endpoint: Boolean,
         text: String?,
         failure: String?,
     ) {
@@ -500,10 +589,17 @@ class VoskAsr(private val context: Context) {
 
         val clean = text?.trim().orEmpty()
         if (clean.isEmpty()) {
-            Log.d(TAG, "Sesión terminada sin voz reconocida (endpoint=$endpoint)")
+            Log.d(TAG, "Sesión terminada sin voz reconocida")
             state.update { current ->
-                current.copy(status = AsrStatus.IDLE, level = 0f, lastPartial = "", preparing = false)
+                current.copy(
+                    status = AsrStatus.IDLE,
+                    level = 0f,
+                    lastPartial = "",
+                    preparing = false,
+                )
             }
+            runCatching { session.onResult("") }
+                .onFailure { Log.w(TAG, "onResult vacío lanzó una excepción", it) }
             return
         }
         if (clean == lastDelivered) {
@@ -522,7 +618,7 @@ class VoskAsr(private val context: Context) {
             )
         }
         if (suppressCallbacks || session.cancelled) return
-        Log.d(TAG, "Utterance (endpoint=$endpoint): $clean")
+        Log.d(TAG, "Utterance: $clean")
         runCatching { session.onResult(clean) }
             .onFailure { Log.w(TAG, "onResult lanzó una excepción", it) }
     }
@@ -537,17 +633,6 @@ class VoskAsr(private val context: Context) {
         }
     }
 
-    private fun publishPartial(session: CaptureSession, text: String) {
-        if (session.cancelled || suppressCallbacks) return
-        state.update { current ->
-            if (current.status == AsrStatus.LISTENING) current.copy(lastPartial = text) else current
-        }
-        if (!session.cancelled && !suppressCallbacks) {
-            runCatching { session.onPartial(text) }
-                .onFailure { Log.w(TAG, "onPartial lanzó una excepción", it) }
-        }
-    }
-
     private fun resetToIdle() {
         state.update { current ->
             when (current.status) {
@@ -559,6 +644,50 @@ class VoskAsr(private val context: Context) {
                 )
                 else -> current.copy(level = 0f)
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Model extraction
+    // ---------------------------------------------------------------------
+
+    private fun ensureModelDirectory(): File {
+        val directory = File(context.filesDir, "asr/$MODEL_DIRECTORY")
+        val marker = File(directory, ".ready")
+        val required = listOf(
+            "encoder_model.ort" to 15_000_000L,
+            "decoder_model_merged.ort" to 30_000_000L,
+            "tokens.txt" to 100_000L,
+        )
+        if (marker.isFile && required.all { (name, minimum) ->
+                File(directory, name).length() >= minimum
+            }
+        ) {
+            return directory
+        }
+        directory.deleteRecursively()
+        if (!directory.mkdirs() && !directory.isDirectory) {
+            throw IOException("No se pudo crear ${directory.absolutePath}")
+        }
+        copyAssetDirectory(MODEL_ASSET_DIR, directory)
+        marker.writeText(MODEL_MARKER, Charsets.UTF_8)
+        Log.i(TAG, "Modelo extraído en ${directory.absolutePath}")
+        return directory
+    }
+
+    private fun copyAssetDirectory(assetPath: String, target: File) {
+        val children = context.assets.list(assetPath)
+        if (children != null && children.isNotEmpty()) {
+            if (!target.mkdirs() && !target.isDirectory) {
+                throw IOException("No se pudo crear ${target.absolutePath}")
+            }
+            for (child in children) {
+                copyAssetDirectory("$assetPath/$child", File(target, child))
+            }
+            return
+        }
+        context.assets.open(assetPath).use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
         }
     }
 
@@ -671,12 +800,9 @@ class VoskAsr(private val context: Context) {
         runCatching { session.record.release() }
     }
 
-    // ---------------------------------------------------------------------
-    // Model
-    // ---------------------------------------------------------------------
-
     private fun hasMicrophonePermission(): Boolean =
-        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun closeModel() {
         val session = synchronized(sessionLock) { capture }
@@ -688,85 +814,11 @@ class VoskAsr(private val context: Context) {
             Log.w(TAG, "Hilo de captura vivo; se omite cerrar el modelo para evitar un crash nativo")
             return
         }
-        synchronized(recognizerLock) {
-            runCatching { recognizer?.close() }
-            runCatching { model?.close() }
+        synchronized(nativeLock) {
+            runCatching { recognizer?.release() }
+            runCatching { vad?.release() }
             recognizer = null
-            model = null
-        }
-    }
-
-    private fun parseText(hypothesis: String?, field: String): String? {
-        if (hypothesis.isNullOrBlank()) return null
-        return try {
-            val json = JSONObject(hypothesis)
-            val value = json.optString(field, "").ifBlank { json.optString("text", "") }
-            value.trim().ifEmpty { null }
-        } catch (error: Exception) {
-            Log.w(TAG, "JSON de Vosk inválido", error)
-            null
-        }
-    }
-
-    /**
-     * Extracts the packaged zip once into `filesDir/vosk`, rejecting any entry
-     * that escapes the destination directory.
-     */
-    private fun extractModel(): File {
-        val root = File(context.filesDir, "vosk")
-        if (!root.exists() && !root.mkdirs()) {
-            throw IOException("No se pudo crear ${root.absolutePath}")
-        }
-        val finalDirectory = File(root, MODEL_DIRECTORY)
-        val marker = File(root, ".ready")
-        val ready = finalDirectory.isDirectory &&
-            File(finalDirectory, "conf/model.conf").isFile &&
-            marker.isFile &&
-            marker.readText().trim() == READY_MARKER
-        if (ready) return finalDirectory
-
-        Log.i(TAG, "Extrayendo $MODEL_ASSET por primera vez")
-        val temporaryRoot = File(root, ".tmp-${System.currentTimeMillis()}")
-        if (!temporaryRoot.mkdirs()) {
-            throw IOException("No se pudo crear el directorio temporal de Vosk")
-        }
-        val canonicalRoot = temporaryRoot.canonicalFile
-        val canonicalPrefix = canonicalRoot.path + File.separator
-        try {
-            context.assets.open(MODEL_ASSET).use { raw ->
-                ZipInputStream(BufferedInputStream(raw)).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        val destination = File(canonicalRoot, entry.name).canonicalFile
-                        if (destination != canonicalRoot && !destination.path.startsWith(canonicalPrefix)) {
-                            throw IOException("Entrada de zip fuera del destino: ${entry.name}")
-                        }
-                        if (entry.isDirectory) {
-                            destination.mkdirs()
-                        } else {
-                            destination.parentFile?.mkdirs()
-                            FileOutputStream(destination).use { output ->
-                                zip.copyTo(output, bufferSize = 128 * 1024)
-                            }
-                        }
-                        zip.closeEntry()
-                    }
-                }
-            }
-            val extracted = File(temporaryRoot, MODEL_DIRECTORY)
-            if (!File(extracted, "conf/model.conf").isFile) {
-                throw IOException("El zip de Vosk no contiene $MODEL_DIRECTORY")
-            }
-            if (finalDirectory.exists() && !finalDirectory.deleteRecursively()) {
-                throw IOException("No se pudo reemplazar el modelo de voz anterior")
-            }
-            if (!extracted.renameTo(finalDirectory)) {
-                extracted.copyRecursively(finalDirectory, overwrite = true)
-            }
-            marker.writeText(READY_MARKER)
-            return finalDirectory
-        } finally {
-            temporaryRoot.deleteRecursively()
+            vad = null
         }
     }
 }

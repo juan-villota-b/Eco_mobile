@@ -216,7 +216,7 @@
     <string name="advanced_tools_collapse">Ocultar detalles</string>
     <string name="model_detector">Detector de billetes</string>
     <string name="model_classifier">Clasificador de billetes</string>
-    <string name="model_vosk">Voz a texto (Vosk)</string>
+    <string name="model_asr">Voz a texto (Moonshine ES)</string>
     <string name="model_ready">Listo</string>
     <string name="model_missing">Falta</string>
     <string name="model_size_mb">%1$s MB</string>
@@ -246,6 +246,6 @@
     <string name="advanced_about_title">Acerca de</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_privacy">Eco no envía imágenes ni audio. Solo clima y noticias consultan internet con la ciudad o el tema; el resto es local.</string>
-    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y un router de intenciones local elige la herramienta. El dinero, la hora y el conteo son determinísticos.</string>
-    <string name="about_models">Modelos: Vosk español, detector y clasificador de billetes; router de texto local.</string>
+    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Moonshine ES y un router de intenciones local elige la herramienta. El dinero, la hora y el conteo son determinísticos.</string>
+    <string name="about_models">Modelos: Moonshine ES, detector y clasificador de billetes; router de texto local.</string>
 </resources>

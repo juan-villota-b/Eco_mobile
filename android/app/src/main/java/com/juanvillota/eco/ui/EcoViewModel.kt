@@ -647,7 +647,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 appendLine("Modelos")
                 val visionReady = runCatching { container.vision.ensureReady() }.getOrDefault(false)
                 appendLine("  Visión ONNX: ${if (visionReady) "OK" else "NO DISPONIBLE"}")
-                appendLine("  Vosk: ${if (container.asr.ready) "OK" else "NO DISPONIBLE"}")
+                appendLine("  ASR: ${if (container.asr.ready) "OK (Moonshine)" else "NO DISPONIBLE"}")
                 appendLine("  TTS: ${if (container.tts.ready) "OK" else "NO DISPONIBLE"}")
                 appendLine()
                 appendLine("Visión sobre muestras")
@@ -1118,11 +1118,11 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                         ready = container.vision.ready,
                         path = "assets/vision/billetes_classifier.onnx",
                     ),
-                    vosk = ModelFileUi(
-                        name = "vosk-model-small-es-0.42",
-                        sizeBytes = dirSize(File(appContext.filesDir, "vosk")),
+                    asr = ModelFileUi(
+                        name = "moonshine-base-es",
+                        sizeBytes = dirSize(File(appContext.filesDir, "asr/moonshine-es")),
                         ready = container.asr.ready,
-                        path = "files/vosk/vosk-model-small-es-0.42",
+                        path = "files/asr/moonshine-es",
                     ),
                 ),
             )

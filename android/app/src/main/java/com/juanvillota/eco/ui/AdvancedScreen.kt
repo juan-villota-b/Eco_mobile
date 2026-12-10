@@ -380,8 +380,8 @@ private fun ModelsSection(
             model = models.classifier,
         )
         ModelFileRow(
-            title = stringResource(R.string.model_vosk),
-            model = models.vosk,
+            title = stringResource(R.string.model_asr),
+            model = models.asr,
         )
     }
 }

@@ -9,7 +9,7 @@ determinístico.
 ## Funcionalidad
 
 - **Billetes**: detector + clasificador ONNX, sin OCR, con cajas y confianza.
-- **Voz**: Vosk offline en español; captura push-to-talk solo mientras se
+- **Voz**: Moonshine Base ES offline con sherpa-onnx; captura push-to-talk solo mientras se
   mantiene presionado el botón.
 - **Router de texto**: TF-IDF + regresión logística, 30 tools + `chat` +
   `unknown`; si duda, pregunta.
@@ -53,7 +53,7 @@ separada.
 - Modelo: `assets/intent_model.json` (TF-IDF de palabras + n-gramas de
   caracteres, regresión logística).
 - Entrenamiento: `tools/intent/train_router.py`.
-- Loop de ASR real: `tools/intent/asr_loop.py` (gTTS → ffmpeg → Vosk small ES)
+- Loop de ASR para dataset: `tools/intent/asr_loop.py` (gTTS → ffmpeg → Vosk small ES)
   para aprender los errores del ASR.
 - Inferencia: `nlu/IntentRouter.kt`, Kotlin puro, sin ONNX, sin tokenizer.
 - Si la confianza o el margen son bajos, el router pide una aclaración y no
@@ -99,7 +99,7 @@ se hacen con `adb`/scrcpy sobre el Infinix.
 
 ## Assets y modelos
 
-Los binarios no se versionan. Visión y Vosk se preparan con
+Los binarios no se versionan. Visión y ASR se preparan con
 `scripts/fetch_deps.sh` o se copian desde `models/vision` y `models/voice`.
 El router se versiona como JSON pequeño y no requiere descarga.
 
@@ -121,7 +121,7 @@ android/app/src/main/java/com/juanvillota/eco/
   core/       agente, router determinístico, tools, stores, números y tiempo
   nlu/        router de intenciones TF-IDF y trazas de tools
   vision/     ONNX de billetes
-  speech/     Vosk, TTS, filtros de audio
+  speech/     Moonshine/sherpa-onnx, TTS, filtros de audio
   platform/   clima, noticias, diagnóstico y recordatorios
   ui/         Compose: Ahora, Avanzado y componentes
 tools/intent/ dataset, aumento, ASR real, entrenamiento y evaluación

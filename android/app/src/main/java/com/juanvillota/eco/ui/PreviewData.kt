@@ -128,7 +128,7 @@ internal val PreviewNowState = UiState(
     models = ModelsUi(
         detector = ModelFileUi("billetes_detector.onnx", 9_863_571L, true, "/data/models/billetes_detector.onnx"),
         classifier = ModelFileUi("billetes_classifier.onnx", 6_186_716L, true, "/data/models/billetes_classifier.onnx"),
-        vosk = ModelFileUi("vosk-model-small-es-0.42", 57_000_000L, true, "/data/vosk"),
+        asr = ModelFileUi("moonshine-base-es", 66_000_000L, true, "/data/asr"),
     ),
     appVersion = "0.1.0-debug",
     snackbar = null,
@@ -209,7 +209,7 @@ internal val PreviewAdvancedState = PreviewNowState.copy(
     ),
     selfTest = """
         vision: OK (118 ms, mediana 124 ms)
-        asr: OK (Vosk small es)
+        asr: OK (Moonshine Base ES)
         tts: OK (es-CO)
         ram: 1850/8000 MB
         batería: 74 % · 31,5 °C
