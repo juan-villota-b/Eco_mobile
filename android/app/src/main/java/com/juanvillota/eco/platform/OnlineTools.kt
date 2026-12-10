@@ -57,8 +57,8 @@ object OnlineTools {
             .getOrElse { "No pude consultar el clima. Intenta de nuevo." }
     }
 
-    fun news(context: Context, topic: String?): String {
-        if (!hasConnection(context)) return NO_CONNECTION
+    fun newsItems(context: Context, topic: String?): List<String>? {
+        if (!hasConnection(context)) return null
         val query = topic?.trim()?.takeIf { it.isNotBlank() && it != "general" }
         val url = if (query == null) {
             "https://news.google.com/rss?hl=es-419&gl=CO&ceid=CO:es-419"
@@ -66,11 +66,8 @@ object OnlineTools {
             "https://news.google.com/rss/search?q=${URLEncoder.encode(query, "UTF-8")}" +
                 "&hl=es-419&gl=CO&ceid=CO:es-419"
         }
-        val body = get(url) ?: return "No pude consultar las noticias. Intenta de nuevo."
-        val titles = runCatching { parseNews(body) }
-            .getOrElse { emptyList() }
-        if (titles.isEmpty()) return "No pude consultar las noticias. Intenta de nuevo."
-        return "Titulares: " + titles.joinToString(". ") { it }
+        val body = get(url) ?: return null
+        return runCatching { parseNews(body, limit = 10) }.getOrNull()
     }
 
     internal fun parseWeather(json: String): String {
@@ -84,7 +81,7 @@ object OnlineTools {
         return "Hay $temp grados, ${weatherCode(code)}. Máxima $max, mínima $min."
     }
 
-    internal fun parseNews(xml: String): List<String> {
+    internal fun parseNews(xml: String, limit: Int = 10): List<String> {
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = false
         val parser = factory.newPullParser()
@@ -93,7 +90,7 @@ object OnlineTools {
         var inItem = false
         var inTitle = false
         var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT && titles.size < 3) {
+        while (event != XmlPullParser.END_DOCUMENT && titles.size < limit) {
             when (event) {
                 XmlPullParser.START_TAG -> {
                     if (parser.name.equals("item", ignoreCase = true)) inItem = true
@@ -122,8 +119,10 @@ object OnlineTools {
             .replace("&#39;", "'")
             .replace(Regex("\\s+"), " ")
             .trim()
-        val dash = text.lastIndexOf(" - ")
-        if (dash > 20) text = text.substring(0, dash)
+        for (separator in listOf(" - ", " | ")) {
+            val index = text.lastIndexOf(separator)
+            if (index > 20) text = text.substring(0, index)
+        }
         return text.take(140)
     }
 
@@ -158,5 +157,5 @@ object OnlineTools {
         }
     }
 
-    private const val NO_CONNECTION = "No hay conexión a internet. Revisa el Wi-Fi o los datos móviles."
+    const val NO_CONNECTION = "No hay conexión a internet. Revisa el Wi-Fi o los datos móviles."
 }

@@ -18,7 +18,9 @@ determinístico.
 - **Recordatorios**: AlarmManager, alarmas exactas y fallback inexacto.
 - **Billetera**: efectivo inicial, compras, gasto, saldo y lista de compras.
 - **Accesibilidad**: repetir la última respuesta, volumen y batería por voz.
-- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). Si no
+- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). Las
+  noticias dan un titular por defecto, aceptan "dos" o "tres" y no repiten los
+  ya leídos en la sesión. Si no
   hay conexión, responden “No hay conexión a internet”.
 - **UI**: pantalla única para baja visión, cámara grande, conversación tipo
   registro y pantalla Avanzado oculta con ajustes, métricas y catálogo de tools.

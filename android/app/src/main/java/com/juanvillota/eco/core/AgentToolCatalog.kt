@@ -123,7 +123,7 @@ object AgentToolCatalog {
         ToolSpec(
             name = "news",
             title = "Noticias",
-            description = "Lee tres titulares de Google News Colombia. Requiere internet.",
+            description = "Lee una noticia por defecto; si pides dos o tres, las lee. No repite las ya leídas. Requiere internet.",
             parameters = listOf(
                 ToolParameter("topic", "general|colombia|deportes|tecnología", false, "Tema."),
             ),
@@ -406,7 +406,7 @@ object AgentToolCatalog {
         "battery_status" -> "Nivel de batería y si está cargando."
         "system_status" -> "Estado de visión, voz, conteo y router."
         "weather" -> "Clima de Bogotá o de otra ciudad; requiere internet."
-        "news" -> "Tres titulares de Google News; requiere internet."
+        "news" -> "Una noticia por defecto, o las que pidas; no repite las ya leídas."
         "reminder" -> "Recordatorio relativo en minutos; pide el tiempo si falta."
         "reminder_clock" -> "Recordatorio a una hora; entiende 'a las 6 y media'."
         "reminder_list" -> "Lista los pendientes sin leer textos largos."

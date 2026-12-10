@@ -73,6 +73,7 @@ class AgentEngine(
     private var traceRoute: String = ""
     private var traceArguments: Map<String, String> = emptyMap()
     private var pending: PendingIntent? = null
+    private val deliveredNews = LinkedHashSet<String>()
 
     suspend fun handle(text: String, source: String = "text"): AgentResult {
         val started = System.nanoTime()
@@ -477,7 +478,10 @@ class AgentEngine(
         val folded = TextSupport.foldLower(text)
         return when (tool) {
             "weather" -> weatherCity(text)?.let { mapOf("ciudad" to it) } ?: emptyMap()
-            "news" -> newsTopic(text)?.let { mapOf("tema" to it) } ?: emptyMap()
+            "news" -> buildMap {
+                newsTopic(text)?.let { put("tema", it) }
+                put("cantidad", newsCount(text).toString())
+            }
             "volume_control" -> volumeAction(text)?.let { mapOf("accion" to it) } ?: emptyMap()
             "torch", "hands_free" -> onOff(emptyMap(), text)
                 ?.let { mapOf("on" to it.toString()) } ?: emptyMap()
@@ -529,7 +533,7 @@ class AgentEngine(
         "battery_status" -> "¿Quieres saber la batería?"
         "system_status" -> "¿Quieres el estado del sistema?"
         "weather" -> "¿Para qué ciudad quieres el clima?"
-        "news" -> "¿Quieres que te lea las noticias?"
+        "news" -> "¿Cuántas noticias quieres y de qué tema?"
         "reminder" -> "¿Qué quieres recordar y en cuánto tiempo?"
         "reminder_clock" -> "¿A qué hora quieres el recordatorio?"
         "reminder_list" -> "¿Quieres ver tus recordatorios?"
@@ -935,18 +939,59 @@ class AgentEngine(
     }
 
     private suspend fun newsAnswer(text: String): AgentResult {
+        val topic = newsTopic(text)
+        val count = newsCount(text)
+        val items = withContext(Dispatchers.IO) {
+            appContext?.let { OnlineTools.newsItems(it, topic) }
+        }
+        if (items == null) {
+            val connected = withContext(Dispatchers.IO) {
+                appContext?.let { OnlineTools.hasConnection(it) } == true
+            }
+            return AgentResult(
+                "news",
+                if (connected) {
+                    "No pude consultar las noticias. Intenta de nuevo."
+                } else {
+                    OnlineTools.NO_CONNECTION
+                },
+            )
+        }
+        val fresh = items.filter { it.isNotBlank() && it !in deliveredNews }
+        if (fresh.isEmpty()) {
+            return AgentResult(
+                "news",
+                "Ya te leí las noticias disponibles. Intenta de nuevo más tarde.",
+            )
+        }
+        val selected = fresh.take(count)
+        deliveredNews += selected
+        val body = if (selected.size == 1) {
+            selected.first()
+        } else {
+            selected.mapIndexed { index, title -> "${index + 1}) $title" }.joinToString(" ")
+        }
+        val prefix = if (selected.size == 1) "Titular: " else "Titulares: "
+        val suffix = if (selected.size < count) {
+            " No tengo más noticias nuevas por ahora."
+        } else {
+            ""
+        }
+        return AgentResult("news", prefix + body + suffix)
+    }
+
+    private fun newsCount(text: String): Int {
         val folded = TextSupport.foldLower(text)
-        val topic = when {
-            "deporte" in folded -> "deportes"
-            "tecnolog" in folded -> "tecnología"
-            "colombia" in folded -> "colombia"
-            else -> null
+        val match = Regex("""\b(una|un|dos|tres|cuatro|cinco|[1-5])\b""").find(folded)
+            ?: return 1
+        return when (match.groupValues[1]) {
+            "una", "un" -> 1
+            "dos" -> 2
+            "tres" -> 3
+            "cuatro" -> 4
+            "cinco" -> 5
+            else -> match.groupValues[1].toIntOrNull() ?: 1
         }
-        val answer = withContext(Dispatchers.IO) {
-            appContext?.let { OnlineTools.news(it, topic) }
-                ?: "No puedo consultar las noticias en este dispositivo."
-        }
-        return AgentResult("news", answer)
     }
 
     private fun batteryStatus(): AgentResult {
