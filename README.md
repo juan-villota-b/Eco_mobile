@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/juan-villota-b/Eco_mobile/releases/latest"><img alt="Descargar APK" src="https://img.shields.io/badge/Descargar-APK%20v1.1.0-F3B33D?style=for-the-badge&logo=android&logoColor=white" /></a>
+  <a href="https://github.com/juan-villota-b/Eco_mobile/releases/latest"><img alt="Descargar APK" src="https://img.shields.io/badge/Descargar-APK%20v1.1.1-F3B33D?style=for-the-badge&logo=android&logoColor=white" /></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" />
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white" />
   <img alt="Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" />
@@ -90,7 +90,7 @@ Más detalle en [docs/privacy.md](docs/privacy.md).
 
 ## Estado
 
-- Versión **1.1.0** (`versionCode 3`).
+- Versión **1.1.1** (`versionCode 4`).
 - APK release firmado, probado en un Infinix X6850 (Android 16, arm64-v8a) y en el AVD `eco` (Android 35, x86_64).
 - Suite JVM: **146 tests, 0 fallos**. Matriz de frases en el Infinix: **5/5**.
 - APK release descargable en [Releases](https://github.com/juan-villota-b/Eco_mobile/releases/latest).

@@ -22,5 +22,5 @@ jobs:
         with:
           name: Eco ${{ github.ref_name }}
           body_path: release/RELEASE_NOTES.md
-          files: release/eco-1.1.0-arm64.apk
+          files: release/eco-1.1.1-arm64.apk
           fail_on_unmatched_files: true

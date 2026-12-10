@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-10
+
+- Ollama local habilitado para HTTP en la red local (modo Eco).
+- Pruebas instrumentadas del cliente Ollama y de la palabra clave “Eco”.
+
 ## 1.1.0 — 2026-12-10
 
 - Comandos de cámara por voz: “activa la cámara” y “apaga la cámara”.

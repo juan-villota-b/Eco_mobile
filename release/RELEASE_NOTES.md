@@ -1,6 +1,6 @@
 Asistente local para personas con baja visión. Lee billetes, cuenta efectivo, lleva la billetera, pone recordatorios y conversa en español sin enviar audio ni imágenes a internet.
 
-## Novedades 1.1.0
+## Novedades 1.1.1
 
 - Comandos de cámara por voz: “activa la cámara”, “prende la cámara”, “apaga la cámara” y variantes.
 - Selector de voz a texto en Avanzado: Moonshine Base ES o Vosk small.
@@ -15,7 +15,7 @@ Asistente local para personas con baja visión. Lee billetes, cuenta efectivo, l
 
 ## Instalación
 
-1. Descarga `eco-1.1.0-arm64.apk`.
+1. Descarga `eco-1.1.1-arm64.apk`.
 2. Permite instalar apps desconocidas para el navegador o el explorador.
 3. Concede cámara, micrófono y notificaciones.
 
@@ -24,7 +24,7 @@ Asistente local para personas con baja visión. Lee billetes, cuenta efectivo, l
 SHA-256:
 
 ```
-98e5eaf14f1af6e374c27f831405f8fcf7edb1fe0e4dfdb3c7b3437da722d91f  eco-1.1.0-arm64.apk
+4516b6441735cd4f3d1446ff91026cb24b9c858f3939635bb3184417d502a030  eco-1.1.1-arm64.apk
 ```
 
 ## Licencia
