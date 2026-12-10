@@ -56,3 +56,8 @@ __pycache__/
 
 tools/intent/models/
 tools/intent/.asr_cache/
+
+data/intent/
+data/intent_quick/
+tools/intent/kaggle/__pycache__/
+data/intent_full/

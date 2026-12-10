@@ -1,0 +1,9 @@
+transformers>=4.46
+datasets>=2.20
+accelerate>=0.34
+scikit-learn>=1.4
+pandas>=2.0
+torch>=2.3
+onnx>=1.16
+onnxruntime>=1.18
+optimum[onnxruntime]>=1.23
