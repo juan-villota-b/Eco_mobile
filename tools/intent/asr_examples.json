@@ -742,5 +742,11 @@
     "text": "envía un mensaje",
     "source": "asr",
     "base": "envía un mensaje"
+  },
+  {
+    "label": "expense_add",
+    "text": "ya hace diez mil en el bus",
+    "source": "asr",
+    "base": "gasté 10 mil en el bus"
   }
 ]

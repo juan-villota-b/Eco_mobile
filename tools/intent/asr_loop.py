@@ -37,16 +37,13 @@ def synth(text: str, mp3: Path) -> bool:
 
 
 def to_wav(mp3: Path, wav: Path, noise: bool) -> bool:
-    cmd = [
-        "ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3),
-        "-ar", "16000", "-ac", "1",
-    ]
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3)]
     if noise:
         cmd += [
             "-f", "lavfi", "-i", "anoisesrc=d=60:c=white:a=0.015",
             "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0",
         ]
-    cmd += [str(wav)]
+    cmd += ["-ar", "16000", "-ac", "1", str(wav)]
     try:
         subprocess.run(cmd, check=True)
         return wav.exists() and wav.stat().st_size > 0
