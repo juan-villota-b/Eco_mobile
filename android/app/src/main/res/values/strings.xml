@@ -11,8 +11,75 @@
     <string name="status_counting">Contando</string>
     <string name="status_error">Error</string>
     <string name="status_label">Estado: %1$s</string>
-    <string name="now_welcome">Toca el botón grande y dime qué necesitas.</string>
-    <string name="now_transcript_label">Escuché</string>
+
+    <!-- Ahora: cabecera y estado -->
+    <string name="now_local">LOCAL</string>
+    <string name="now_state_no_mic">Sin micrófono</string>
+
+    <!-- Ahora: pista del dock -->
+    <string name="now_hint_hold">Mantén presionado y habla</string>
+    <string name="now_hint_hold_short">Mantén y habla</string>
+    <string name="now_hold_active">Habla ahora</string>
+    <string name="now_release_send">Suelta para enviar</string>
+    <string name="now_slide_cancel">Suelta para cancelar</string>
+    <string name="now_canceled">Cancelé la escucha</string>
+    <string name="now_latched">Escuchando. Toca el botón para terminar.</string>
+    <string name="now_max_duration">Máximo 60 segundos</string>
+    <string name="now_thinking_active">Pensando…</string>
+    <string name="now_thinking_slow">Esto puede tardar un poco.</string>
+
+    <!-- Ahora: conversación -->
+    <string name="now_empty_title">Dime qué necesitas.</string>
+    <string name="now_empty_body">Puedo leer billetes, hacer cuentas y recordarte cosas.</string>
+    <string name="now_empty_hint">Mantén el botón y habla.</string>
+    <string name="now_new_messages">Nuevo</string>
+    <string name="now_notice_close">Cerrar</string>
+    <string name="now_sample_20000">20.000</string>
+    <string name="now_sample_10000">10.000</string>
+    <string name="now_sample_two">Dos billetes</string>
+
+    <!-- Ahora: cámara y visión -->
+    <string name="now_camera_off">Cámara apagada</string>
+    <string name="now_camera_off_hint">Toca para ver billetes.</string>
+    <string name="now_camera_permission_hint">Permite la cámara para ver billetes.</string>
+    <string name="now_camera_activate">Activar</string>
+    <string name="now_camera_torch">Linterna</string>
+    <string name="now_camera_expand">Ampliar cámara</string>
+    <string name="now_camera_collapse">Reducir cámara</string>
+    <string name="now_aim">Apunta al billete</string>
+    <string name="now_vision_detected">Billete detectado</string>
+    <string name="now_vision_detected_short">Detectado</string>
+    <string name="now_vision_candidate">Sin confirmar</string>
+    <string name="now_vision_unavailable">Visión no disponible</string>
+    <string name="now_vision_telemetry">%1$d ms</string>
+    <string name="now_vision_camera_summary">Veo %1$s</string>
+    <string name="now_vision_camera_none">No veo billetes</string>
+    <string name="now_err_listen">No pude escuchar. Intenta otra vez.</string>
+    <string name="now_err_mic">Sin micrófono. Toca el botón para permitir.</string>
+
+    <!-- Ahora: manos libres y acciones -->
+    <string name="now_hands_free_on">Manos libres · activo</string>
+    <string name="now_a11y_talk">Hablar con Eco</string>
+    <string name="now_a11y_listen">Empezar a escuchar</string>
+    <string name="now_a11y_finish">Terminar y enviar</string>
+    <string name="now_a11y_cancel">Cancelar la escucha</string>
+
+    <!-- Ahora: hojas -->
+    <string name="now_tools">Herramientas</string>
+    <string name="now_tools_samples">Probar una imagen</string>
+    <string name="now_tools_compose">Escribir un comando</string>
+    <string name="now_tools_count">Contar billetes</string>
+    <string name="now_tools_count_stop">Terminar conteo</string>
+    <string name="now_tools_count_reset">Reiniciar conteo</string>
+    <string name="now_tools_privacy">Todo ocurre en este teléfono.</string>
+    <string name="now_composer_title">Escribir</string>
+    <string name="now_composer_hint">Escribe o mantén el botón para dictar.</string>
+    <string name="now_compose_example_1">¿Qué día es hoy?</string>
+    <string name="now_compose_example_2">¿Cuánto es 20.000 por 3?</string>
+    <string name="now_compose_example_3">Páguele con 50 y vale 32</string>
+
+    <!-- Ahora: conteo -->
+    <string name="now_count_rail_title">CONTEO</string>
 
     <!-- Ahora: acciones principales -->
     <string name="now_talk">Hablar</string>
@@ -45,10 +112,8 @@
     <string name="sample_two_description">Probar con la imagen de dos billetes.</string>
 
     <!-- Ahora: visión -->
-    <string name="vision_title">Lo que veo</string>
     <string name="vision_empty">Sin billetes a la vista.</string>
     <string name="vision_not_ready">Los modelos de visión todavía no están cargados.</string>
-    <string name="vision_timing">Última lectura: %1$d ms · mediana %2$d ms</string>
     <string name="vision_detection_description">%1$s, %2$d por ciento de confianza. Lectura en %3$d milisegundos.</string>
     <string name="vision_candidate">Candidato, sin confirmar</string>
     <string name="vision_candidate_description">Candidato sin confirmar: %1$s, %2$d por ciento de confianza.</string>
