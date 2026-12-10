@@ -562,8 +562,8 @@ devuelve “cien mil pesos”, igual que la denominación hablada del billete.
 
 - El clima queda fuera: requiere proveedor, ubicación y una decisión de
   privacidad; no se inventó una tool que prometa datos que no puede dar.
-- El 350M sigue usando el planner local para elegir tools; el protocolo de
-  selección por LLM está listo para el 1.2B (`LlmPort.supportsTools`).
+- En esta etapa el 350M quedó como perfil rápido y el 1.2B como perfil más
+  capaz; ambos usan el mismo protocolo de tools con gramática.
 - La voz real, el flash físico y la billetera en el Infinix quedan por validar
   en el teléfono.
 
@@ -571,7 +571,8 @@ devuelve “cien mil pesos”, igual que la denominación hablada del billete.
 
 ### Modelo
 
-Se retiró LFM2.5-350M de esta etapa. El modelo actual es
+En esta etapa se migró el foco a LFM2.5-1.2B; luego se reincorporó el 350M
+como perfil rápido. El modelo de referencia fue
 `LFM2.5-1.2B-Instruct-Q4_0.gguf`:
 
 | Dato | Valor |
@@ -642,8 +643,8 @@ soltar vuelve a `Listo`. La transcripción con voz real se valida en el teléfon
 
 | APK | Tamaño | SHA-256 |
 |---|---:|---|
-| `dist/eco-0.0.1-debug.apk` | 180.867.134 B | `ed7b38c3903b8c1361e31f8de359ca8dc977e9456e9392950f502a2b2e3cf86f` |
-| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `7c71055439d94af824476cce0dfb2a42c4be7ba094d21c12776b0c94b9c4b593` |
+| `dist/eco-0.0.1-debug.apk` | 180.867.130 B | `211e5e46803258d598707de9b14b489a33d60af825681a37fa93700faf858247` |
+| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `c7a3cdd2b0b84797e84a08e422f83881ec8ca139c1faf0b52cf802a74f7e1472` |
 
 El release usa la debug key local para sideload; para GitHub/distribución hay
 que firmarlo con una keystore propia.
@@ -706,8 +707,8 @@ con su descarga, verificación, carga, liberación y borrado:
 
 | Opción | Archivo | Bytes | Uso |
 |---|---|---:|---|
-| 350M · rápido | `LFM2.5-350M-Q4_0.gguf` | 219.309.792 | Comandos locales instantáneos; conversación con el modelo |
-| 1.2B · más capaz | `LFM2.5-1.2B-Instruct-Q4_0.gguf` | 695.751.488 | El LLM elige skills/tools con gramática GBNF |
+| 350M · rápido | `LFM2.5-350M-Q4_0.gguf` | 219.309.792 | Perfil rápido; mismo prompt de tools, respuesta ~8 s en emulador |
+| 1.2B · más capaz | `LFM2.5-1.2B-Instruct-Q4_0.gguf` | 695.751.488 | Misma skill/prompt; más calidad, más latencia |
 
 En **Avanzado → Modelos** hay dos botones de selección y un solo juego de
 acciones **Descargar modelo / Cancelar / Cargar / Liberar memoria / Borrar**.
@@ -715,11 +716,12 @@ El estado, la ruta y el progreso corresponden al modelo seleccionado.
 
 ### Comportamiento por modelo
 
-- **350M seleccionado y cargado**: comandos locales inmediatos (hora,
-  recordatorios, calculadora, billetera, cámara) y el LLM solo para charla. Es
-  el perfil rápido; así se evita la latencia de tool-calling del 1.2B.
-- **1.2B seleccionado y cargado**: todo texto pasa al LLM, que elige skill y
-  tool mediante gramática. Verificado `¿Qué hora es?` → `tool · time_now`.
+- **350M seleccionado y cargado**: todo texto pasa al mismo system prompt de
+  una sola skill; el LLM elige tool y la gramática obliga JSON. Verificado
+  `¿Qué hora es?` → `tool · time_now` en ~8 s de extremo a extremo en el AVD.
+- **1.2B seleccionado y cargado**: mismo system prompt y tools; más calidad,
+  más latencia en CPU.
+- **Contexto**: 4096 tokens en ambos (`DEFAULT_CONTEXT_SIZE = 4096`).
 - **Ningún modelo cargado**: la app usa el modo offline de emergencia para
   comandos críticos y una pregunta abierta dice claramente que falta cargar el
   modelo. Ya no aparece el texto “Puedo identificar billetes…”.
@@ -728,7 +730,8 @@ El estado, la ruta y el progreso corresponden al modelo seleccionado.
 
 - Descarga real del 350M desde Hugging Face: 219.309.792 bytes, SHA-256
   verificado, archivo publicado en `files/models`.
-- Carga del 350M y respuesta `¿Qué hora es?` → `tool · system_time` inmediata.
+- Carga del 350M y respuesta `¿Qué hora es?` → `tool · time_now` en ~8 s
+  (incluye arranque de la app); el mismo perfil usa una sola skill.
 - El 1.2B ya estaba descargado; se cargó y eligió `time_now` con gramática.
 - Borrar libera solo el archivo seleccionado; no borra el otro checkpoint.
 
@@ -736,5 +739,5 @@ El estado, la ruta y el progreso corresponden al modelo seleccionado.
 
 | APK | Tamaño | SHA-256 |
 |---|---:|---|
-| `dist/eco-0.0.1-debug.apk` | 180.867.134 B | `ed7b38c3903b8c1361e31f8de359ca8dc977e9456e9392950f502a2b2e3cf86f` |
-| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `7c71055439d94af824476cce0dfb2a42c4be7ba094d21c12776b0c94b9c4b593` |
+| `dist/eco-0.0.1-debug.apk` | 180.867.130 B | `211e5e46803258d598707de9b14b489a33d60af825681a37fa93700faf858247` |
+| `dist/eco-0.0.1-release.apk` | 163.309.955 B | `c7a3cdd2b0b84797e84a08e422f83881ec8ca139c1faf0b52cf802a74f7e1472` |

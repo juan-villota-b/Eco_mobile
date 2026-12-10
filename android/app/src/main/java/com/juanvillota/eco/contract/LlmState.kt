@@ -4,7 +4,7 @@ enum class LlmStatus { NOT_INSTALLED, LOADING, READY, GENERATING, UNAVAILABLE, E
 
 data class LlmState(
     val status: LlmStatus = LlmStatus.NOT_INSTALLED,
-    val modelName: String = "LFM2.5-1.2B-Instruct-Q4_0.gguf",
+    val modelName: String = "LFM2.5-350M-Q4_0.gguf",
     val modelPath: String = "",
     val sizeBytes: Long = 0L,
     val message: String = "",

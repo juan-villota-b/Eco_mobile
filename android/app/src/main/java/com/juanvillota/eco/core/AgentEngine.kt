@@ -127,23 +127,9 @@ class AgentEngine(
      * current date; a plain text reply is accepted only as conversation.
      */
     private suspend fun agenticAttempt(port: LlmPort, text: String, now: Long): AgentAttempt {
-        val iso = java.time.Instant.ofEpochMilli(now)
-            .atZone(java.time.ZoneId.systemDefault())
-            .toString()
-        val first = AgentTooling.parse(
-            port.chatWithGrammar(
-                AgentTooling.skillPrompt(text, iso),
-                AgentTooling.skillGrammar(),
-                maxTokens = 24,
-            ),
-        )
-        if (first !is AgentAttempt.Skill) return first
-        val skill = AgentToolCatalog.skills.firstOrNull {
-            it.id.equals(first.id, ignoreCase = true)
-        } ?: return AgentAttempt.None
         val raw = port.chatWithGrammar(
-            AgentTooling.toolPrompt(text, skill, iso),
-            AgentTooling.toolGrammar(skill),
+            text,
+            AgentTooling.singleGrammar(),
             maxTokens = 96,
         ) ?: return AgentAttempt.None
         return AgentTooling.parse(raw)

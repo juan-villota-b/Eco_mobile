@@ -219,7 +219,7 @@
     <string name="model_classifier">Clasificador de billetes</string>
     <string name="model_vosk">Voz a texto (Vosk)</string>
     <string name="model_llm">Modelo de lenguaje</string>
-    <string name="llm_mode_hint">350M responde comandos locales al instante. 1.2B deja que el LLM elija skills y tools.</string>
+    <string name="llm_mode_hint">350M es el perfil rápido; 1.2B es más capaz. Ambos usan el mismo prompt de tools.</string>
     <string name="model_ready">Listo</string>
     <string name="model_missing">Falta</string>
     <string name="model_size_mb">%1$s MB</string>

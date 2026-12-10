@@ -390,6 +390,15 @@ object AgentToolCatalog {
         it.name.equals(name, ignoreCase = true)
     }
 
+    /** One-skill guide used by the local model's system prompt. */
+    fun llmToolGuide(): String = all.joinToString("\n") { tool ->
+        val params = tool.parameters.joinToString(", ") { p ->
+            "${p.name}:${p.type}" + if (p.required) "" else "?"
+        }
+        val args = if (params.isEmpty()) "sin argumentos" else params
+        "- ${tool.name}: ${tool.description} Argumentos: $args"
+    }
+
     /** Compact schema used by the local model's JSON protocol. */
     fun prompt(): String = skills.joinToString("\n\n") { skill ->
         val tools = skill.tools.joinToString("\n") { tool ->

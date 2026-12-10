@@ -9,6 +9,7 @@ import com.juanvillota.eco.contract.DownloadState
 import com.juanvillota.eco.contract.LlmPort
 import com.juanvillota.eco.contract.LlmState
 import com.juanvillota.eco.contract.LlmStatus
+import com.juanvillota.eco.core.AgentToolCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,18 +38,20 @@ import java.util.concurrent.atomic.AtomicReference
 private const val TAG = "EcoLlm"
 
 /**
- * System prompt for the local LFM2.5 model. The model is the agent: it chooses
- * a skill/tool and the tool executes the exact deterministic code.
+ * System prompt for the local model. It contains the single Eco skill, when to
+ * use each tool and the exact JSON format. Keeping it in the system prompt
+ * means each user turn only processes the short message, not the tool list.
  */
-internal const val PROMPT_ECO = """
+internal val PROMPT_ECO: String = """
 Eres Eco, un asistente de voz para una persona con baja visión en Colombia.
 Responde siempre en español colombiano, en máximo dos frases cortas y claras.
-Eres un agente con skills y tools. Si el mensaje incluye una lista de skills o
-tools, responde SIEMPRE con el objeto JSON exacto que se te pide y nada más:
-no saludes, no expliques y no contestes en texto libre.
-Sé directo: no empieces con "¿Puedo ayudarte?" ni "¿En qué puedo ayudarte?".
-Si no sabes algo, dilo en una frase y ofrece una alternativa concreta.
-No inventes cantidades de billetes, horas, conteos, vueltas ni recordatorios: esos datos los calcula la aplicación y llegan en el contexto.
+Tienes una sola skill, Eco, con estas herramientas y cuándo usarlas:
+${AgentToolCatalog.llmToolGuide()}
+Formato exacto de cada respuesta, sin markdown ni explicación:
+{"tool":"nombre","args":{...}} o {"answer":"frase corta"}.
+Usa una tool cuando la respuesta dependa de un dato de la app. Si es charla,
+usa answer. No saludes ni preguntes "¿Puedo ayudarte?".
+No inventes horas, montos, recordatorios, conteos ni vueltas.
 Si falta un dato exacto, dilo en una frase y sugiere repetir la acción.
 No leas texto de imágenes ni describas la cámara; no hay OCR.
 """
@@ -61,7 +64,7 @@ No leas texto de imágenes ni describas la cámara; no hay OCR.
 class LlmManager(private val context: Context) : LlmPort {
 
     @Volatile
-    private var selected: LlmModelOption = LlmModels.instruct12b
+    private var selected: LlmModelOption = LlmModels.small350
 
     fun selectedModel(): LlmModelOption = selected
 
@@ -77,7 +80,7 @@ class LlmManager(private val context: Context) : LlmPort {
     }
 
     override val supportsTools: Boolean
-        get() = state.value.modelName.contains("1.2B", ignoreCase = true)
+        get() = selected.supportsTools && state.value.modelName == selected.fileName
 
     private val state = MutableStateFlow(LlmState(status = LlmStatus.NOT_INSTALLED))
     private val downloadState = MutableStateFlow(DownloadState())

@@ -61,6 +61,17 @@ internal object AgentTooling {
         """.trimIndent()
     }
 
+    fun singleGrammar(): String {
+        val choices = AgentToolCatalog.all.joinToString(" | ") { gbnfLiteral(it.name) }
+        return """
+            root ::= toolcall | answer
+            toolcall ::= "{\"tool\":" space tool "," space "\"args\":" space object "}" space
+            answer ::= "{\"answer\":" space string "}" space
+            tool ::= $choices
+            $JSON_GRAMMAR
+        """.trimIndent()
+    }
+
     fun skillGrammar(): String {
         val choices = AgentToolCatalog.skills.joinToString(" | ") { gbnfLiteral(it.id) }
         return """

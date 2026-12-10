@@ -29,7 +29,7 @@ data class VisionUi(
 data class LlmUi(
     val state: LlmState = LlmState(),
     val download: DownloadState = DownloadState(),
-    val selectedId: String = "1.2b",
+    val selectedId: String = "350m",
 )
 
 data class CountUi(

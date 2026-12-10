@@ -24,7 +24,7 @@ object LlmModels {
         url = "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_0.gguf",
         bytes = 219_309_792L,
         sha256 = "85e32858daafad55b7bcd6b97a1343ee0661188e8036f9862d14d6b563142f50",
-        supportsTools = false,
+        supportsTools = true,
     )
 
     val instruct12b = LlmModelOption(
