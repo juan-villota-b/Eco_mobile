@@ -4,9 +4,9 @@ import android.content.Context
 import com.juanvillota.eco.contract.AgentResult
 import com.juanvillota.eco.contract.CountUpdate
 import com.juanvillota.eco.contract.Destination
-import com.juanvillota.eco.contract.LlmPort
 import com.juanvillota.eco.contract.VisionPort
 import com.juanvillota.eco.contract.VisionResult
+import com.juanvillota.eco.nlu.IntentRouter
 import kotlin.math.roundToLong
 
 /**
@@ -17,7 +17,7 @@ import kotlin.math.roundToLong
  * ready; every critical answer comes from the local rules in this class.
  */
 class AgentEngine(
-    @Suppress("UNUSED_PARAMETER") context: Context?,
+    private val appContext: Context?,
     private val settings: SettingsStore,
     private val metrics: MetricsStore,
     private val chats: ChatStore,
@@ -25,7 +25,7 @@ class AgentEngine(
     private val reminders: ReminderStore,
     private val expenses: ExpenseStore,
     private val vision: VisionPort? = null,
-    private val llm: LlmPort? = null,
+    private val intentRouter: IntentRouter? = null,
     @Suppress("UNUSED_PARAMETER") private val tts: Any? = null,
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
@@ -38,7 +38,7 @@ class AgentEngine(
         reminders: ReminderStore,
         expenses: ExpenseStore,
         vision: VisionPort? = null,
-        llm: LlmPort? = null,
+        intentRouter: IntentRouter? = null,
         clock: () -> Long = { System.currentTimeMillis() },
     ) : this(
         null,
@@ -49,7 +49,7 @@ class AgentEngine(
         reminders,
         expenses,
         vision,
-        llm,
+        intentRouter,
         null,
         clock,
     )
@@ -83,36 +83,64 @@ class AgentEngine(
     fun pendingReminders(): List<Reminder> = reminders.pending()
 
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
-        val port = llm
-        if (port == null) {
-            // Test/offline harness without an LLM: keep the deterministic routes.
-            return deterministicDispatch(text, source, now)
-        }
-        if (!port.ready) {
-            // Offline emergency: no model to choose tools. Critical commands
-            // still work deterministically; open conversation says what is missing.
-            return deterministicDispatch(text, source, now)
-        }
-        if (!port.supportsTools) {
-            // The 350M speed profile keeps local commands and uses the model
-            // only for open conversation; it is not asked to select tools.
-            return deterministicDispatch(text, source, now)
-        }
-        if (port.supportsTools) {
-            val attempt = runCatching { agenticAttempt(port, text, now) }
-                .getOrElse { AgentAttempt.None }
-            when (attempt) {
-                is AgentAttempt.Tool -> {
-                    val result = executeTool(attempt.name, attempt.arguments, text, now)
-                    if (result != null) return result
+        val decision = intentRouter?.route(text)
+        if (decision != null) {
+            if (decision.tool != null && !decision.needsClarification) {
+                val route = resolveRoute(text, now)
+                if (route != null && route.action in actionsFor(decision.tool)) {
+                    return execute(route, text, "router", now)
                 }
-                is AgentAttempt.Answer -> return AgentResult("chat", attempt.text)
-                is AgentAttempt.Plain -> return AgentResult("chat", attempt.text)
-                is AgentAttempt.Skill -> Unit
-                AgentAttempt.None -> Unit
+                val result = executeTool(decision.tool, emptyMap(), text, now)
+                if (result != null) return result
+            }
+            if (decision.chat) return conversation(text)
+            if (decision.needsClarification) {
+                val best = decision.top.firstOrNull()?.first?.replace('_', ' ')
+                return AgentResult(
+                    "clarify",
+                    if (best.isNullOrBlank()) {
+                        "¿Puedes decirlo de otra forma?"
+                    } else {
+                        "No estoy seguro. ¿Quisiste decir $best?"
+                    },
+                )
             }
         }
+        val route = resolveRoute(text, now)
+        if (route != null) return execute(route, text, "router", now)
         return conversation(text)
+    }
+
+    private fun actionsFor(tool: String): Set<String> = when (tool) {
+        "time_now" -> setOf("time", "time_until")
+        "math" -> setOf("calc_sum", "calc_math")
+        "percent" -> setOf("calc_percent")
+        "change" -> setOf("calc_change")
+        "reminder", "reminder_clock" -> setOf("reminder_set")
+        "reminder_list" -> setOf("reminder_list")
+        "reminder_cancel" -> setOf("reminder_cancel", "reminder_cancel_last", "reminder_clear")
+        "expense_add" -> setOf("expense_add")
+        "expense_total" -> setOf("expense_total")
+        "expense_list" -> setOf("expense_list")
+        "wallet_open" -> setOf("wallet_open")
+        "wallet_summary" -> setOf("wallet_summary")
+        "wallet_reset" -> setOf("wallet_reset")
+        "count_start" -> setOf("count_start")
+        "count_add" -> setOf("count_add")
+        "count_stop" -> setOf("count_stop")
+        "count_total" -> setOf("count_total")
+        "inspect_money" -> setOf("inspect_money")
+        "system_status" -> setOf("system_status")
+        "torch" -> setOf("torch_on", "torch_off")
+        "hands_free" -> setOf("hands_free_start", "hands_free_stop")
+        "open" -> setOf(
+            "view_now", "view_advanced", "view_chats",
+            "view_metrics", "view_settings", "view_help",
+        )
+        "help" -> setOf("help")
+        "repeat_last" -> setOf("repeat_last")
+        "battery_status", "volume_control", "weather", "news" -> emptySet()
+        else -> emptySet()
     }
 
     /** Only for tests/offline harnesses where no LLM instance exists. */
@@ -120,19 +148,6 @@ class AgentEngine(
         val route = resolveRoute(text, now)
         if (route != null) return execute(route, text, source, now)
         return conversation(text)
-    }
-
-    /**
-     * One tool-selection turn. The model receives a tiny JSON protocol and the
-     * current date; a plain text reply is accepted only as conversation.
-     */
-    private suspend fun agenticAttempt(port: LlmPort, text: String, now: Long): AgentAttempt {
-        val raw = port.chatWithGrammar(
-            text,
-            AgentTooling.singleGrammar(),
-            maxTokens = 96,
-        ) ?: return AgentAttempt.None
-        return AgentTooling.parse(raw)
     }
 
     private suspend fun executeTool(
@@ -195,12 +210,22 @@ class AgentEngine(
                 mapOf("expected" to ((arguments["expected"] as? String).orEmpty())),
             )
             "system_status" -> AgentRoute("system_status")
-            "camera" -> AgentRoute(if (arguments["on"] == true) "camera_start" else "camera_stop")
-            "torch" -> AgentRoute(if (arguments["on"] == true) "torch_on" else "torch_off")
+            "camera" -> {
+                val on = onOff(arguments, text)
+                    ?: return AgentResult("none", "¿Enciendo o apago la cámara?")
+                AgentRoute(if (on) "camera_start" else "camera_stop")
+            }
+            "torch" -> {
+                val on = onOff(arguments, text)
+                    ?: return AgentResult("none", "¿Prendo o apago la linterna?")
+                AgentRoute(if (on) "torch_on" else "torch_off")
+            }
             "camera_settings" -> AgentRoute("view_settings")
-            "hands_free" -> AgentRoute(
-                if (arguments["on"] == true) "hands_free_start" else "hands_free_stop",
-            )
+            "hands_free" -> {
+                val on = onOff(arguments, text)
+                    ?: return AgentResult("none", "¿Activo o desactivo manos libres?")
+                AgentRoute(if (on) "hands_free_start" else "hands_free_stop")
+            }
             "open" -> when ((arguments["screen"] as? String)?.lowercase()) {
                 "advanced" -> AgentRoute("view_advanced")
                 "now" -> AgentRoute("view_now")
@@ -211,14 +236,32 @@ class AgentEngine(
                 else -> return null
             }
             "help" -> AgentRoute("help")
+            "expense_list" -> AgentRoute("expense_list")
+            "repeat_last" -> return repeatLast()
+            "battery_status" -> return batteryStatus()
+            "volume_control" -> return volumeControl(text)
+            "weather" -> return AgentResult("weather", "Todavía no puedo consultar el clima.")
+            "news" -> return AgentResult("news", "Todavía no puedo consultar las noticias.")
             "respond" -> return AgentResult(
                 "chat",
                 (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "No tengo una respuesta." },
             )
             else -> return null
         }
-        val result = execute(route, text, "llm", now)
+        val result = execute(route, text, "router", now)
         return result.copy(meta = result.meta + ("tool" to name))
+    }
+
+    private fun onOff(arguments: Map<String, Any>, text: String): Boolean? {
+        (arguments["on"] as? Boolean)?.let { return it }
+        val folded = TextSupport.foldLower(text)
+        return when {
+            Regex("""\b(prende|prender|enciende|encender|activa|activar|abre|abrir)\b""")
+                .containsMatchIn(folded) -> true
+            Regex("""\b(apaga|apagar|desactiva|desactivar|quita|quitar|cierra|cerrar|deten|detener)\b""")
+                .containsMatchIn(folded) -> false
+            else -> null
+        }
     }
 
     private fun mathRoute(arguments: Map<String, Any>): AgentRoute? {
@@ -420,6 +463,63 @@ class AgentEngine(
                 route.content.ifBlank { COMMAND_HINT },
             )
             else -> conversation(text)
+        }
+    }
+
+    private fun batteryStatus(): AgentResult {
+        val context = appContext
+            ?: return AgentResult("battery_status", "No puedo leer la batería.")
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        val level = manager?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        val charging = manager?.isCharging == true
+        if (level < 0) return AgentResult("battery_status", "No pude leer la batería.")
+        val state = if (charging) "y está cargando" else "y no está cargando"
+        return AgentResult(
+            "battery_status",
+            "La batería está al $level por ciento $state.",
+        )
+    }
+
+    private fun volumeControl(text: String): AgentResult {
+        val context = appContext
+            ?: return AgentResult("volume_control", "No puedo cambiar el volumen.")
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            ?: return AgentResult("volume_control", "No puedo cambiar el volumen.")
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "quita el silencio" in folded || "desactiva el silencio" in folded -> {
+                audio.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_UNMUTE,
+                    0,
+                )
+                AgentResult("volume_control", "Quito el silencio.")
+            }
+            "silencio" in folded || "silencia" in folded -> {
+                audio.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_MUTE,
+                    0,
+                )
+                AgentResult("volume_control", "Silencio el teléfono.")
+            }
+            "sube" in folded || "mas volumen" in folded || "más volumen" in folded -> {
+                audio.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_RAISE,
+                    0,
+                )
+                AgentResult("volume_control", "Subo el volumen.")
+            }
+            "baja" in folded || "menos volumen" in folded -> {
+                audio.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_LOWER,
+                    0,
+                )
+                AgentResult("volume_control", "Bajo el volumen.")
+            }
+            else -> AgentResult("volume_control", "¿Subo, bajo o silencio el volumen?")
         }
     }
 
@@ -813,7 +913,7 @@ class AgentEngine(
 
     private fun systemStatus(): AgentResult {
         val visionState = if (vision?.ready == true) "visión lista" else "visión no disponible"
-        val llmState = if (llm?.ready == true) "conversación lista" else "conversación no disponible"
+        val llmState = "conversación local"
         val countState = if (ledger.snapshot().counting) "conteo activo" else "conteo detenido"
         return AgentResult(
             "system_status",
@@ -822,34 +922,10 @@ class AgentEngine(
     }
 
     private suspend fun conversation(text: String): AgentResult {
-        val port = llm
-        if (port == null || !port.ready) {
-            return AgentResult(
-                "none",
-                "El modelo de conversación no está cargado. Ve a Avanzado, Modelos, y descarga y carga el 1.2B.",
-                status = "fallback",
-            )
-        }
-        val answer = try {
-            port.chat(text, maxTokens = 96)?.trim()
-        } catch (_: Exception) {
-            null
-        }
-        if (!answer.isNullOrEmpty()) {
-            return when (val attempt = AgentTooling.parse(answer)) {
-                is AgentAttempt.Answer -> AgentResult("chat", attempt.text)
-                is AgentAttempt.Plain -> AgentResult("chat", attempt.text)
-                else -> AgentResult(
-                    "none",
-                    "No pude responder esa pregunta. Intenta de nuevo con una frase más corta.",
-                    status = "fallback",
-                )
-            }
-        }
         return AgentResult(
-            "none",
-            "No pude responder esa pregunta. Intenta de nuevo con una frase más corta.",
-            status = "fallback",
+            "chat",
+            "No entendí esa orden. Puedo ayudarte con la hora, recordatorios, " +
+                "billetera, billetes, linterna, volumen o batería.",
         )
     }
 

@@ -50,3 +50,6 @@ dist/
 *.key
 secrets/
 .credentials/
+
+__pycache__/
+*.pyc

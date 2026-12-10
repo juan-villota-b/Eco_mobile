@@ -1,7 +1,6 @@
 package com.juanvillota.eco.core
 
 import com.juanvillota.eco.contract.Destination
-import com.juanvillota.eco.contract.LlmPort
 import com.juanvillota.eco.contract.VisionPort
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -26,7 +25,6 @@ class AgentEngineTest {
         root: File,
         val now: Long,
         vision: VisionPort?,
-        llm: LlmPort?,
     ) {
         val settings = SettingsStore(File(root, "settings.json"))
         val metrics = MetricsStore(File(root, "metrics.jsonl"))
@@ -42,14 +40,12 @@ class AgentEngineTest {
             reminders,
             expenses,
             vision,
-            llm,
         ) { now }
     }
 
     private fun harness(
         vision: VisionPort? = null,
-        llm: LlmPort? = null,
-    ): Harness = Harness(newDir(), localMillis(2026, 12, 8, 10, 0), vision, llm)
+    ): Harness = Harness(newDir(), localMillis(2026, 12, 8, 10, 0), vision)
 
     @Test
     fun answersTimeFromTheDeterministicClock() = runTest {
@@ -262,70 +258,11 @@ class AgentEngineTest {
     }
 
     @Test
-    fun fallsBackWithoutLlmWithoutCrashing() = runTest {
+    fun openConversationUsesCannedFallback() = runTest {
         val h = harness()
         val result = h.engine.handle("Cuéntame algo sobre Bogotá")
-        assertEquals("none", result.action)
-        assertEquals("fallback", result.status)
-        assertTrue(result.spoken.contains("modelo"))
-        assertTrue(result.spoken.contains("Avanzado"))
-    }
-
-    @Test
-    fun usesLlmForOpenConversation() = runTest {
-        val llm = FakeLlmPort("Bogotá es la capital de Colombia.")
-        val h = harness(llm = llm)
-        val result = h.engine.handle("Cuéntame algo sobre Bogotá")
         assertEquals("chat", result.action)
-        assertEquals("Bogotá es la capital de Colombia.", result.spoken)
-        assertEquals(1, llm.calls)
-    }
-
-    @Test
-    fun readyLlmOwnsTheIntentEvenForTimeQuestions() = runTest {
-        val llm = FakeLlmPort("No tengo reloj, pero puedo intentarlo.", supportsTools = true)
-        val h = harness(llm = llm)
-        val result = h.engine.handle("¿Qué hora es?")
-        assertEquals("chat", result.action)
-        assertEquals("No tengo reloj, pero puedo intentarlo.", result.spoken)
-        assertEquals(1, llm.calls)
-    }
-
-    @Test
-    fun usesLlmToolForTime() = runTest {
-        val llm = FakeLlmPort(
-            """{"tool":"time_now","args":{"scope":"time"}}""",
-            supportsTools = true,
-        )
-        val h = harness(llm = llm)
-        val result = h.engine.handle("Dime la hora actual por favor")
-        assertEquals("time", result.action)
-        assertEquals("time_now", result.meta["tool"])
-        assertTrue(result.spoken.contains("diez"))
-    }
-
-    @Test
-    fun usesLlmToolForReminder() = runTest {
-        val llm = FakeLlmPort(
-            """{"tool":"reminder","args":{"text":"tomar agua","minutes":10,"kind":"reminder"}}""",
-            supportsTools = true,
-        )
-        val h = harness(llm = llm)
-        val result = h.engine.handle("Quiero que me interrumpas en diez minutos para tomar agua")
-        assertEquals("reminder_set", result.action)
-        assertEquals("reminder", result.meta["tool"])
-        assertEquals(1, h.engine.pendingReminders().size)
-        assertEquals("tomar agua", h.engine.pendingReminders().first().text)
-    }
-
-    @Test
-    fun malformedToolJsonFallsBackWithoutShowingRawJson() = runTest {
-        val llm = FakeLlmPort("""{"tool":"camera","args":["on"]"}""", supportsTools = true)
-        val h = harness(llm = llm)
-        val result = h.engine.handle("Quiero que me interrumpas para tomar agua")
-        assertTrue(result.spoken.isNotBlank())
-        assertTrue(!result.spoken.contains("\"tool\""))
-        assertTrue(result.status == "fallback" || result.action == "chat")
+        assertTrue(result.spoken.contains("No entendí"))
     }
 
     @Test
@@ -386,10 +323,7 @@ class AgentEngineTest {
 
     @Test
     fun reportsSystemStatusFromThePorts() = runTest {
-        val h = harness(
-            vision = FakeVisionPort(visionOf(10_000)),
-            llm = FakeLlmPort("""{"tool":"system_status","args":{}}""", supportsTools = true),
-        )
+        val h = harness(vision = FakeVisionPort(visionOf(10_000)))
         val result = h.engine.handle("Estado del sistema")
         assertEquals("system_status", result.action)
         assertTrue(result.spoken.contains("visión"))
@@ -428,5 +362,57 @@ class AgentEngineTest {
         val reset = h.engine.handle("Reinicia el conteo")
         assertEquals("ledger_reset", reset.action)
         assertEquals(0L, h.ledger.snapshot().total)
+    }
+
+    @Test
+    fun auditNaturalRouterPhrases() = runTest {
+        val h = harness()
+        val cases = listOf(
+            "dime la hora" to "time",
+            "hora actual" to "time",
+            "qué día estamos" to "time",
+            "repítelo" to "repeat_last",
+            "no escuché" to "repeat_last",
+            "vamos a contar billetes" to "count_start",
+            "quiero contar plata" to "count_start",
+            "abre la cámara para contar" to "count_start",
+            "agrega este billete" to "count_add",
+            "toma este billete" to "count_add",
+            "termina de contar" to "count_stop",
+            "ya no cuentes más" to "count_stop",
+            "cierra el conteo" to "count_stop",
+            "cuánta plata conté" to "count_total",
+            "cuánta plata salió" to "count_total",
+            "cuánto hay en el conteo" to "count_total",
+            "cuánta plata me queda" to "wallet_summary",
+            "cuánto hay en la billetera" to "wallet_summary",
+            "borra los gastos de hoy" to "wallet_reset",
+            "activa la escucha continua" to "hands_free_start",
+            "deja de escuchar" to "hands_free_stop",
+            "detente" to "stop_audio",
+            "cómo está el sistema" to "system_status",
+            "qué compré hoy" to "expense_list",
+            "compré almuerzo por 12 mil" to "expense_add",
+            "dame ejemplos" to "help",
+            "qué temporizadores tengo" to "reminder_list",
+            "despiértame a las 5 y media" to "reminder_set",
+            "apaga la luz" to "torch_off",
+        )
+        for ((text, expected) in cases) {
+            val result = h.engine.handle(text)
+            assertEquals(text, expected, result.action)
+        }
+
+        val change = h.engine.handle("me devuelven de 50 mil si vale 32 mil")
+        assertEquals("calc_change", change.action)
+        assertTrue(change.spoken.contains("dieciocho mil"))
+
+        val half = h.engine.handle("la mitad de 50 mil")
+        assertEquals("calc_math", half.action)
+        assertTrue(half.spoken.contains("veinticinco mil"))
+
+        val sum = h.engine.handle("cuánto es 100 más 50")
+        assertEquals("calc_sum", sum.action)
+        assertTrue(sum.spoken.contains("ciento cincuenta"))
     }
 }

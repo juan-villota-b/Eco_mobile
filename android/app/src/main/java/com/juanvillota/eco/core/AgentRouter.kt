@@ -17,18 +17,24 @@ internal data class AgentRoute(
 internal object AgentRouter {
     private const val AMOUNT_MIN = 100L
 
-    private val repeatPattern = Regex("""\b(repet|repite|repetir|otra vez|de nuevo)\b""")
+    private val repeatPattern = Regex(
+        """\b(repet\w*|repit\w*|otra vez|de nuevo|que dijiste|como dijiste""" +
+            """|no escuche|no te oi|dilo otra vez)\b""",
+    )
     private val countStartPattern = Regex(
-        """\b(empieza|empezar|inicia|iniciar|activa|activar|modo)\b[^.?!]*\b(contar|conteo)\b""" +
-            """|\bcontar\s+billetes\b|\bcuenta\s+billetes\b""",
+        """\b(empieza|empezar|inicia|iniciar|activa|activar|modo|quiero|vamos a)\b""" +
+            """[^.?!]*\b(contar|conteo)\b""" +
+            """|\b(contar|cuenta)\s+(billetes|plata)\b""" +
+            """|\babre\s+la\s+camara\s+para\s+contar\b""",
     )
     private val countAddPattern = Regex(
-        """\b(cuenta|contar|suma|sumar|anota|anotar)\b[^.?!]*""" +
-            """\b(este\s+billete|esta\s+plata|el\s+billete|billete\s+actual|el\s+que\s+tengo)\b""",
+        """\b(cuenta|contar|suma|sumar|anota|anotar|agrega|agregar|añade|anade|anadir|toma|tomar)\b""" +
+            """[^.?!]*\b(este\s+billete|esta\s+plata|el\s+billete|billete\s+actual|el\s+que\s+tengo)\b""",
     )
     private val countStopPattern = Regex(
-        """\b(termina|terminar|para|parar|deten|detener|salir|finaliza|finalizar)\b""" +
-            """[^.?!]*\b(contar|conteo)\b""",
+        """\b(termina|terminar|termine|termino|para|parar|deten|detener|salir|finaliza|finalizar""" +
+            """|acabe|acabar|cierra|cerrar)\b[^.?!]*\b(contar|conteo)\b""" +
+            """|\bya\s+no\s+cuentes\b|\bya\s+termine\b""",
     )
     private val cameraStartPattern = Regex(
         """\b(abre|abrir|enciende|encender|prende|prender|inicia|iniciar)\b[^.?!]*\bcamara\b""",
@@ -45,29 +51,33 @@ internal object AgentRouter {
     )
     private val torchOffPattern = Regex(
         """\b(apaga|apagar|desactiva|desactivar|quita|quitar|deten|detener)\b[^.?!]*""" +
-            """\b(flash|linterna)\b""",
+            """\b(flash|linterna|luz)\b""",
     )
     private val walletOpenPattern = Regex(
         """\b(empece|empezar|iniciar|abre|abrir|tengo|traigo|cargo)\b[^.?!]*""" +
             """\b(dia|bolsillo|billetera|efectivo|caja)\b""",
     )
     private val walletSummaryPattern = Regex(
-        """\b(cuanto (dinero )?(tenia|habia)|cuanto me queda|balance""" +
-            """|resumen (de la )?billetera|como va la billetera|estado de la billetera)\b""",
+        """\b(cuanto (dinero )?(tenia|habia)|cuanto me queda|cuanta plata me queda""" +
+            """|cuanto dinero me queda|cuanto hay en la billetera|cuanto tengo en la billetera""" +
+            """|cuanta plata tengo|balance|resumen (de la )?billetera|como va la billetera""" +
+            """|estado de la billetera)\b""",
     )
     private val walletResetPattern = Regex(
         """\b(reinicia|reiniciar|borra|borrar|cierra|cerrar|limpia|limpiar)\b""" +
-            """[^.?!]*\b(billetera|caja|dia)\b""",
+            """[^.?!]*\b(billetera|caja|dia|gastos de hoy|compras de hoy)\b""",
     )
     private val handsFreeStartPattern = Regex(
-        """\b(activa|activar|modo|enciende|encender)\b[^.?!]*\bmanos\s+libres\b""",
+        """\b(activa|activar|modo|enciende|encender)\b[^.?!]*""" +
+            """\b(manos\s+libres|escucha\s+continua)\b""",
     )
     private val handsFreeStopPattern = Regex(
         """\b(desactiva|desactivar|apaga|apagar|termina|terminar|deten|detener)\b""" +
-            """[^.?!]*\bmanos\s+libres\b""",
+            """[^.?!]*\b(manos\s+libres|escucha\s+continua)\b""" +
+            """|\bdeja\s+de\s+escuchar\b""",
     )
     private val stopAudioPattern = Regex(
-        """\b(deten|detener|calla|callate|silencio|para de hablar|para el audio)\b""",
+        """\b(deten|detener|detente|parar|calla|callate|silencio|para de hablar|para el audio)\b""",
     )
     private val navigationPrefix = """\b(abre|abrir|muestra|mostrar|ve a|ir a|lleva a|vamos a)\b"""
 
@@ -88,13 +98,16 @@ internal object AgentRouter {
     )
     private val systemStatusPattern = Regex(
         """\b(estado|diagnostico)\b[^.?!]*\b(sistema|modelos|equipo|servicios|todo)\b""" +
+            """|\b(como\s+esta|como\s+va)\s+el\s+sistema\b""" +
+            """|\btodo\s+funciona\b""" +
             """|\b(que|cuales)\s+modelos\b[^.?!]*\b(listos|disponibles|cargados|funcionan|tienes)\b""",
     )
 
     private val expenseTotalEarlyPattern = Regex("""\b(cuanto llevo gastado)\b""")
     private val countTotalPattern = Regex(
         """\b(cuanto llevo|cuantos? (billetes )?(llevo|tengo)|cuanto es el total""" +
-            """|total (del|de el) conteo|dame el total|que total)\b""",
+            """|total (del|de el) conteo|dame el total|que total""" +
+            """|cuanta plata conte|cuanto hay en el conteo|cuanta plata salio)\b""",
     )
 
     private val reschedulePattern = Regex(
@@ -121,17 +134,22 @@ internal object AgentRouter {
             """|total de gastos|gastos de hoy)\b""",
     )
     private val expenseListPattern = Regex(
-        """\b(que gastos|mis gastos|en que he gastado|lista de gastos)\b""",
+        """\b(que gastos|mis gastos|en que he gastado|lista de gastos""" +
+            """|que compre|compras de hoy|que pague|detalle de gastos|que anote)\b""",
     )
-    private val expenseAddPattern = Regex("""\b(gaste|gasto|anota|anotar|registra|registrar)\b""")
+    private val expenseAddPattern = Regex(
+        """\b(gaste|gasto|anota|anotar|registra|registrar|compre|comprar|pague|pagar)\b""",
+    )
 
     private val reminderTriggerPattern = Regex(
-        """\b(recuerdame|recordatorio|recordatorios|alarma|alarmas|temporizador""" +
-            """|aviso|avisame|avisar|programa(r)?|agenda(r)?|configura(r)?)\b""",
+        """\b(recuerdame|recordatorio|recordatorios|alarma|alarmas|temporizador(es)?""" +
+            """|aviso|avisame|avisar|programa(r)?|agenda(r)?|configura(r)?""" +
+            """|despiertame|despertar)\b""",
     )
     private val reminderListPattern = Regex(
         """\b(que recordatorios|mis recordatorios|recordatorios (tengo|pendientes)""" +
             """|que alarma|mis alarmas|alarmas (tengo|pendientes)""" +
+            """|que temporizadores tengo|temporizadores tengo""" +
             """|que tengo pendiente|que tengo para|lista de recordatorios""" +
             """|lista de alarmas|mi agenda|mi dia""" +
             """|a que hora (es|tengo) (el|la|mi|los|las)?\s*""" +
@@ -139,10 +157,13 @@ internal object AgentRouter {
     )
 
     private val helpPattern = Regex(
-        """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves)\b""",
+        """\b(ayuda|que puedes hacer|que sabes hacer|comandos|capacidades|para que sirves""" +
+            """|dame ejemplos|como te uso|que comandos)\b""",
     )
     private val timePattern = Regex(
-        """\b(que hora|a que hora|hora es|que dia|fecha de hoy|que fecha|reloj|marca el reloj|hora del sistema)\b""",
+        """\b(que hora|a que hora|hora es|dime la hora|me dice la hora|hora actual""" +
+            """|que dia|que dia estamos|dia es hoy|fecha de hoy|que fecha|reloj""" +
+            """|marca el reloj|hora del sistema)\b""",
     )
     private val timeUntilPattern = Regex("""\b(cuanto falta|cuanto tiempo falta|falta mucho)\b""")
     private val percentPattern = Regex(
@@ -283,7 +304,7 @@ internal object AgentRouter {
 
         if (expenseTotalPattern.containsMatchIn(folded)) return AgentRoute("expense_total")
         if (expenseListPattern.containsMatchIn(folded)) return AgentRoute("expense_list")
-        if (expenseAddPattern.containsMatchIn(folded)) {
+        if (!changePattern.containsMatchIn(folded) && expenseAddPattern.containsMatchIn(folded)) {
             val amounts = SpanishNumbers.amounts(text, AMOUNT_MIN)
             if (amounts.isNotEmpty()) {
                 return AgentRoute(
@@ -291,7 +312,7 @@ internal object AgentRouter {
                     mapOf("amount" to amounts.first(), "concept" to expenseConcept(text)),
                 )
             }
-            if (Regex("""\b(gasto|gaste)\b""").containsMatchIn(folded)) {
+            if (Regex("""\b(gasto|gaste|compra|compre|pague|pago)\b""").containsMatchIn(folded)) {
                 return AgentRoute(
                     "none",
                     content = "Dime cuánto gastaste y en qué. Por ejemplo: gasté veinte mil en taxi.",
@@ -409,7 +430,7 @@ internal object AgentRouter {
         if (sumPattern.containsMatchIn(folded) ||
             ("mas" in folded && SpanishNumbers.amounts(text).size >= 2)
         ) {
-            return AgentRoute("calc_sum", mapOf("amounts" to SpanishNumbers.amounts(text)))
+            return AgentRoute("calc_sum", mapOf("amounts" to SpanishNumbers.amounts(text, minimum = 1L)))
         }
 
         if (moneyPattern.containsMatchIn(folded)) {
@@ -488,7 +509,9 @@ internal object AgentRouter {
             if (after.size >= 2) return after[0].value to after[1].value
         }
         if (priceAt != null && paidAt == null && amounts.size >= 2) {
-            return amounts[1].value to amounts[0].value
+            val price = amounts.firstOrNull { it.start > priceAt.range.first } ?: amounts.last()
+            val paid = amounts.firstOrNull { it.start < price.start } ?: amounts.first()
+            return paid.value to price.value
         }
         return amounts[0].value to amounts[1].value
     }
