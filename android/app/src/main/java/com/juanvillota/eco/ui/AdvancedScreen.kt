@@ -574,6 +574,32 @@ private fun ToolRow(tool: ToolSpec, traces: List<ToolTrace>) {
                             color = scheme.onSurfaceVariant,
                         )
                     } else {
+                        Text(
+                            text = "Argumentos detectados",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurface,
+                        )
+                        if (trace.arguments.isEmpty()) {
+                            Text(
+                                text = "Sin argumentos.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        } else {
+                            trace.arguments.forEach { (key, value) ->
+                                Text(
+                                    text = "$key = $value",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = scheme.primary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Función ejecutada: " + trace.route,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
                         ToolCodeBlock(label = "Entrada", code = trace.input)
                         ToolCodeBlock(label = "Salida", code = trace.output)
                         Text(
@@ -582,7 +608,8 @@ private fun ToolRow(tool: ToolSpec, traces: List<ToolTrace>) {
                                 append(trace.route)
                                 if (trace.confidence != null) {
                                     append(" · confianza: ")
-                                    append("%.2f".format(trace.confidence))
+                                    append("%.0f".format(trace.confidence * 100))
+                                    append(" %")
                                 }
                             },
                             style = MaterialTheme.typography.labelSmall,

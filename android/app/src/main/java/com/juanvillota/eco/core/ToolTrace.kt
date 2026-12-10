@@ -11,6 +11,7 @@ data class ToolTrace(
     val output: String,
     val confidence: Float?,
     val route: String,
+    val arguments: Map<String, String> = emptyMap(),
     val at: Long = System.currentTimeMillis(),
 )
 

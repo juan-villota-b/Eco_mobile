@@ -516,9 +516,9 @@ private fun EcoEntry(
                     maxLines = 1,
                 )
             }
+            val trace = traces.firstOrNull { it.tool == tool }
             if (showToolInfo) {
                 val spec = AgentToolCatalog.byName(tool)
-                val trace = traces.firstOrNull { it.tool == tool }
                 AlertDialog(
                     onDismissRequest = { showToolInfo = false },
                     title = { Text(spec?.title ?: tool) },
@@ -543,6 +543,40 @@ private fun EcoEntry(
                                     color = palette.paperMute,
                                 )
                             }
+                            Text(
+                                text = "Argumentos detectados",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.paper,
+                            )
+                            if (trace == null || trace.arguments.isEmpty()) {
+                                Text(
+                                    text = "Sin argumentos.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.paperMute,
+                                )
+                            } else {
+                                trace.arguments.forEach { (key, value) ->
+                                    Text(
+                                        text = "$key = $value",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        color = palette.amber,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Confianza: " + (
+                                    trace?.confidence?.let { "%.2f (%.0f %%)".format(it, it * 100) }
+                                        ?: "determinística"
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.paperMute,
+                            )
+                            Text(
+                                text = "Función ejecutada: " + (trace?.route ?: tool),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.paperMute,
+                            )
                             if (trace != null) {
                                 Text(
                                     text = "Última llamada",
@@ -550,7 +584,7 @@ private fun EcoEntry(
                                     color = palette.paper,
                                 )
                                 Text(
-                                    text = "Entrada: " + trace.input,
+                                    text = "Texto: " + trace.input.substringBefore("\nargs:"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.paperMute,
                                 )

@@ -61,6 +61,7 @@ class AgentEngine(
     private var traceInput: String = ""
     private var traceConfidence: Float? = null
     private var traceRoute: String = ""
+    private var traceArguments: Map<String, String> = emptyMap()
 
     suspend fun handle(text: String, source: String = "text"): AgentResult {
         val started = System.nanoTime()
@@ -70,6 +71,7 @@ class AgentEngine(
         traceInput = ""
         traceConfidence = null
         traceRoute = ""
+        traceArguments = emptyMap()
         val result = try {
             if (clean.isEmpty()) {
                 AgentResult(
@@ -96,6 +98,7 @@ class AgentEngine(
                     output = finalResult.spoken,
                     confidence = traceConfidence,
                     route = traceRoute,
+                    arguments = traceArguments,
                     at = now,
                 ),
             )
@@ -115,11 +118,15 @@ class AgentEngine(
                 val route = resolveRoute(text, now)
                 traceTool = decision.tool
                 traceConfidence = decision.confidence
-                traceInput = "texto: " + text + "\nargs: " + (route?.arguments ?: emptyMap<String, Any>())
+                traceArguments = (route?.arguments ?: emptyMap())
+                    .mapValues { it.value.toString() }
+                traceInput = "texto: " + text + "\nargs: " + traceArguments
                 traceRoute = route?.action ?: decision.tool
                 if (route != null && route.action in actionsFor(decision.tool)) {
                     return execute(route, text, "router", now)
                 }
+                traceArguments = detectedArguments(decision.tool, text)
+                traceInput = "texto: " + text + "\nargs: " + traceArguments
                 val result = executeTool(decision.tool, emptyMap(), text, now)
                 if (result != null) return result
             }
@@ -134,11 +141,57 @@ class AgentEngine(
         val route = resolveRoute(text, now)
         if (route != null) {
             traceTool = toolNameForAction(route.action)
-            traceInput = "texto: " + text + "\nargs: " + route.arguments
+            traceArguments = route.arguments.mapValues { it.value.toString() }
+            traceInput = "texto: " + text + "\nargs: " + traceArguments
             traceRoute = route.action
             return execute(route, text, "router", now)
         }
         return conversation(text)
+    }
+
+    private fun detectedArguments(tool: String, text: String): Map<String, String> {
+        val folded = TextSupport.foldLower(text)
+        return when (tool) {
+            "weather" -> weatherCity(text)?.let { mapOf("ciudad" to it) } ?: emptyMap()
+            "news" -> newsTopic(text)?.let { mapOf("tema" to it) } ?: emptyMap()
+            "volume_control" -> volumeAction(text)?.let { mapOf("accion" to it) } ?: emptyMap()
+            "torch", "hands_free" -> onOff(emptyMap(), text)
+                ?.let { mapOf("on" to it.toString()) } ?: emptyMap()
+            "open" -> when {
+                "avanzado" in folded || "avanzada" in folded -> mapOf("screen" to "advanced")
+                "chats" in folded || "historial" in folded -> mapOf("screen" to "chats")
+                "metricas" in folded -> mapOf("screen" to "metrics")
+                "ajustes" in folded || "configuracion" in folded -> mapOf("screen" to "settings")
+                "ayuda" in folded -> mapOf("screen" to "help")
+                else -> mapOf("screen" to "now")
+            }
+            else -> emptyMap()
+        }
+    }
+
+    private fun weatherCity(text: String): String? =
+        Regex("""\ben\s+([a-záéíóúñ ]{3,30})$""", RegexOption.IGNORE_CASE)
+            .find(text.trim())?.groupValues?.get(1)?.trim()
+
+    private fun newsTopic(text: String): String? {
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "deporte" in folded -> "deportes"
+            "tecnolog" in folded -> "tecnología"
+            "colombia" in folded -> "colombia"
+            else -> null
+        }
+    }
+
+    private fun volumeAction(text: String): String? {
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "quita el silencio" in folded || "desactiva el silencio" in folded -> "unmute"
+            "silencio" in folded || "silencia" in folded -> "mute"
+            "sube" in folded || "mas volumen" in folded || "más volumen" in folded -> "up"
+            "baja" in folded || "menos volumen" in folded -> "down"
+            else -> null
+        }
     }
 
     private fun clarificationFor(tool: String?): String = when (tool) {
