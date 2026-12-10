@@ -1,5 +1,9 @@
 # Plan — Eco Android
 
+> **Etapa 2 — rama `feat/intent-router` (2026-12-09):** el enfoque cambia a
+> router de intenciones ML + tools, con LFM2.5-350M solo para chat. Ver
+> [`docs/plan-intent-router.md`](docs/plan-intent-router.md).
+
 **Proyecto:** raíz de este repositorio  
 **Estado (2026-12-09):** plan ejecutado end-to-end en el emulador `eco`. Core,
 UI y ML integrados en `main`; rediseño Intaglio de la pantalla Ahora
