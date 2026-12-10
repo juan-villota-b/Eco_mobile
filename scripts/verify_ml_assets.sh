@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the ML assets packaged by the android-ml lane: exact sizes, the
-# ONNX tensor contracts (when onnxruntime is importable) and the SHA-256 that
-# LlmManager uses to validate the LFM2.5-1.2B download.
+# ONNX tensor contracts (when onnxruntime is importable) and the ASR assets.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,25 +85,6 @@ PY
   fi
 else
   printf 'SKIP onnxruntime de Python no disponible; se validan solo los tamaños\n'
-fi
-
-printf '\n== LFM2.5-1.2B ==\n'
-MODEL="$ROOT/models/llm/LFM2.5-1.2B-Instruct-Q4_0.gguf"
-LLM_CONSTANT="$ROOT/android/app/src/main/java/com/juanvillota/eco/llm/LlmManager.kt"
-EXPECTED_SHA="$(grep -oE 'EXPECTED_SHA256 = "[0-9a-f]{64}"' "$LLM_CONSTANT" | grep -oE '[0-9a-f]{64}' || true)"
-EXPECTED_BYTES="$(grep -oE 'MODEL_BYTES = [0-9][0-9_]*L' "$LLM_CONSTANT" | grep -oE '[0-9][0-9_]*' | tr -d '_' || true)"
-if [[ -z "$EXPECTED_SHA" || -z "$EXPECTED_BYTES" ]]; then
-  fail "no se pudieron leer las constantes del modelo en LlmManager.kt"
-elif [[ ! -f "$MODEL" ]]; then
-  printf 'SKIP %s no está descargado en este equipo\n' "LFM2.5-1.2B-Instruct-Q4_0.gguf"
-else
-  check_size "$MODEL" "$EXPECTED_BYTES" "LFM2.5-1.2B-Instruct-Q4_0.gguf"
-  ACTUAL_SHA="$(sha256sum "$MODEL" | cut -d' ' -f1)"
-  if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
-    fail "SHA-256 real $ACTUAL_SHA != constante $EXPECTED_SHA"
-  else
-    printf 'OK  %-38s sha256 %s\n' "LFM2.5-1.2B-Instruct-Q4_0.gguf" "$ACTUAL_SHA"
-  fi
 fi
 
 printf '\n'

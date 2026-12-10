@@ -1,0 +1,500 @@
+{
+  "model": "MiniCPM5-2B-Q4_K_M.gguf",
+  "ctx": 4096,
+  "threads": 2,
+  "load_s": 12.1,
+  "warmup_s": 127.8,
+  "rss_mb": 2689,
+  "rss_warm_mb": 2721,
+  "score": "16/20",
+  "accuracy": 80.0,
+  "results": [
+    {
+      "id": "time",
+      "skill": "asistente",
+      "prompt": "¿Qué hora es?",
+      "expected": "time_now",
+      "expected_args": {
+        "scope": [
+          "time",
+          null
+        ]
+      },
+      "got": "time_now",
+      "got_args": {
+        "scope": "time"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5578,
+      "prompt_n": 14,
+      "predicted_n": 16,
+      "prompt_per_s": 6.66,
+      "predicted_per_s": 4.39
+    },
+    {
+      "id": "date",
+      "skill": "asistente",
+      "prompt": "¿Qué fecha es hoy?",
+      "expected": "time_now",
+      "expected_args": {
+        "scope": [
+          "date"
+        ]
+      },
+      "got": "time_now",
+      "got_args": {
+        "scope": "date"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5420,
+      "prompt_n": 13,
+      "predicted_n": 16,
+      "prompt_per_s": 6.7,
+      "predicted_per_s": 4.36
+    },
+    {
+      "id": "weather",
+      "skill": "online",
+      "prompt": "¿Cómo está el clima en Medellín?",
+      "expected": "weather",
+      "expected_args": {
+        "city": [
+          "medellin"
+        ]
+      },
+      "got": "weather",
+      "got_args": {
+        "city": "Medellín"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 6757,
+      "prompt_n": 19,
+      "predicted_n": 16,
+      "prompt_per_s": 6.54,
+      "predicted_per_s": 3.93
+    },
+    {
+      "id": "news",
+      "skill": "online",
+      "prompt": "Dame las noticias de deportes",
+      "expected": "news",
+      "expected_args": {
+        "topic": [
+          "deportes"
+        ]
+      },
+      "got": "news",
+      "got_args": {
+        "topic": "deportes"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 6285,
+      "prompt_n": 17,
+      "predicted_n": 16,
+      "prompt_per_s": 6.72,
+      "predicted_per_s": 4.03
+    },
+    {
+      "id": "reminder",
+      "skill": "recordatorios",
+      "prompt": "Recuérdame tomar agua en 10 minutos",
+      "expected": "reminder",
+      "expected_args": {
+        "text": [
+          "tomar agua",
+          "agua"
+        ],
+        "minutes": [
+          10
+        ]
+      },
+      "got": "reminder_clock",
+      "got_args": {
+        "text": "tomar agua",
+        "hour": 0,
+        "minute": 10
+      },
+      "text": "",
+      "name_ok": false,
+      "args_ok": false,
+      "ok": false,
+      "latency_ms": 10294,
+      "prompt_n": 19,
+      "predicted_n": 33,
+      "prompt_per_s": 6.56,
+      "predicted_per_s": 4.34
+    },
+    {
+      "id": "alarm",
+      "skill": "recordatorios",
+      "prompt": "Ponme una alarma mañana a las 6 y media",
+      "expected": "reminder_clock",
+      "expected_args": {
+        "hour": [
+          6
+        ],
+        "minute": [
+          30
+        ]
+      },
+      "got": "reminder_clock",
+      "got_args": {
+        "text": "Alarma",
+        "hour": 6,
+        "minute": 30,
+        "day_offset": 0
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 16722,
+      "prompt_n": 22,
+      "predicted_n": 40,
+      "prompt_per_s": 6.75,
+      "predicted_per_s": 2.91
+    },
+    {
+      "id": "expense",
+      "skill": "billetera",
+      "prompt": "Anota 12 mil de almuerzo",
+      "expected": "expense_add",
+      "expected_args": {
+        "amount": [
+          12000
+        ],
+        "concept": [
+          "almuerzo"
+        ]
+      },
+      "got": "expense_add",
+      "got_args": {
+        "amount": 12,
+        "concept": "almuerzo"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": false,
+      "ok": false,
+      "latency_ms": 9600,
+      "prompt_n": 20,
+      "predicted_n": 26,
+      "prompt_per_s": 6.01,
+      "predicted_per_s": 4.02
+    },
+    {
+      "id": "expense_total",
+      "skill": "billetera",
+      "prompt": "¿Cuánto llevo gastado hoy?",
+      "expected": "expense_total",
+      "expected_args": {},
+      "got": "expense_total",
+      "got_args": {},
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5360,
+      "prompt_n": 19,
+      "predicted_n": 9,
+      "prompt_per_s": 5.71,
+      "predicted_per_s": 4.02
+    },
+    {
+      "id": "wallet",
+      "skill": "billetera",
+      "prompt": "¿Cuánta plata me queda?",
+      "expected": "wallet_summary",
+      "expected_args": {},
+      "got": "wallet_summary",
+      "got_args": {},
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 4637,
+      "prompt_n": 15,
+      "predicted_n": 9,
+      "prompt_per_s": 5.68,
+      "predicted_per_s": 4.09
+    },
+    {
+      "id": "torch_on",
+      "skill": "camara",
+      "prompt": "Enciende la linterna",
+      "expected": "torch",
+      "expected_args": {
+        "on": [
+          true
+        ]
+      },
+      "got": "torch",
+      "got_args": {
+        "on": true
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5621,
+      "prompt_n": 16,
+      "predicted_n": 14,
+      "prompt_per_s": 6.93,
+      "predicted_per_s": 3.97
+    },
+    {
+      "id": "torch_off",
+      "skill": "camara",
+      "prompt": "Apaga la linterna",
+      "expected": "torch",
+      "expected_args": {
+        "on": [
+          false
+        ]
+      },
+      "got": "torch",
+      "got_args": {
+        "on": false
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5424,
+      "prompt_n": 15,
+      "predicted_n": 14,
+      "prompt_per_s": 6.4,
+      "predicted_per_s": 4.28
+    },
+    {
+      "id": "volume",
+      "skill": "accesibilidad",
+      "prompt": "Sube el volumen",
+      "expected": "volume_control",
+      "expected_args": {
+        "action": [
+          "up"
+        ]
+      },
+      "got": "volume_control",
+      "got_args": {
+        "action": "up"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5359,
+      "prompt_n": 14,
+      "predicted_n": 15,
+      "prompt_per_s": 6.64,
+      "predicted_per_s": 4.36
+    },
+    {
+      "id": "math",
+      "skill": "calculadora",
+      "prompt": "¿Cuánto es 20 mil por 3?",
+      "expected": "math",
+      "expected_args": {
+        "left": [
+          20000
+        ],
+        "right": [
+          3
+        ],
+        "operator": [
+          "mul"
+        ]
+      },
+      "got": "math",
+      "got_args": {
+        "left": 20000.0,
+        "right": 3,
+        "operator": "div"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": false,
+      "ok": false,
+      "latency_ms": 10139,
+      "prompt_n": 21,
+      "predicted_n": 31,
+      "prompt_per_s": 6.82,
+      "predicted_per_s": 4.27
+    },
+    {
+      "id": "change",
+      "skill": "calculadora",
+      "prompt": "Pagué 50 mil y el precio es 32 mil, ¿cuánto me devuelven?",
+      "expected": "change",
+      "expected_args": {
+        "paid": [
+          50000
+        ],
+        "price": [
+          32000
+        ]
+      },
+      "got": "change",
+      "got_args": {
+        "paid": 500000,
+        "price": 320000
+      },
+      "text": "Puedo calcular eso para ti. Usaré la función de cambio para darte el resultado.\n",
+      "name_ok": true,
+      "args_ok": false,
+      "ok": false,
+      "latency_ms": 15495,
+      "prompt_n": 32,
+      "predicted_n": 44,
+      "prompt_per_s": 6.29,
+      "predicted_per_s": 4.15
+    },
+    {
+      "id": "bill",
+      "skill": "billetes",
+      "prompt": "¿Qué billete estoy viendo?",
+      "expected": "inspect_money",
+      "expected_args": {},
+      "got": "inspect_money",
+      "got_args": {},
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5080,
+      "prompt_n": 18,
+      "predicted_n": 10,
+      "prompt_per_s": 6.68,
+      "predicted_per_s": 3.84
+    },
+    {
+      "id": "count_start",
+      "skill": "billetes",
+      "prompt": "Inicia el conteo de billetes",
+      "expected": "count_start",
+      "expected_args": {},
+      "got": "count_start",
+      "got_args": {},
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 5299,
+      "prompt_n": 17,
+      "predicted_n": 8,
+      "prompt_per_s": 4.88,
+      "predicted_per_s": 3.96
+    },
+    {
+      "id": "battery",
+      "skill": "telefono",
+      "prompt": "¿Cómo está la batería?",
+      "expected": "battery_status",
+      "expected_args": {},
+      "got": "battery_status",
+      "got_args": {},
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 4231,
+      "prompt_n": 16,
+      "predicted_n": 9,
+      "prompt_per_s": 6.81,
+      "predicted_per_s": 4.35
+    },
+    {
+      "id": "timer",
+      "skill": "recordatorios",
+      "prompt": "Ponme un temporizador de 5 minutos",
+      "expected": "reminder",
+      "expected_args": {
+        "minutes": [
+          5
+        ],
+        "kind": [
+          "timer"
+        ]
+      },
+      "got": "reminder",
+      "got_args": {
+        "text": "Temporizador de 5 minutos",
+        "minutes": 5,
+        "kind": "timer"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 11483,
+      "prompt_n": 20,
+      "predicted_n": 37,
+      "prompt_per_s": 6.88,
+      "predicted_per_s": 4.22
+    },
+    {
+      "id": "sum",
+      "skill": "calculadora",
+      "prompt": "Suma 3.500 más 2.500",
+      "expected": "math",
+      "expected_args": {
+        "left": [
+          3500
+        ],
+        "right": [
+          2500
+        ],
+        "operator": [
+          "add"
+        ]
+      },
+      "got": "math",
+      "got_args": {
+        "left": 3500.0,
+        "right": 2500.0,
+        "operator": "add"
+      },
+      "text": "",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 12861,
+      "prompt_n": 20,
+      "predicted_n": 34,
+      "prompt_per_s": 4.78,
+      "predicted_per_s": 3.82
+    },
+    {
+      "id": "irrelevance",
+      "skill": "chat",
+      "prompt": "Cuéntame un chiste",
+      "expected": null,
+      "expected_args": {},
+      "got": null,
+      "got_args": {},
+      "text": "¡Claro! Aquí tienes un chiste rápido:\n\n¿Qué pasa si un profesor dice \"¡estudia!\" y sus alumnos se van a la escuela?  \nLa respuesta: **se van a la escuela, pero no estudian.** 😄\n\n¿Querés otro?",
+      "name_ok": true,
+      "args_ok": true,
+      "ok": true,
+      "latency_ms": 17587,
+      "prompt_n": 16,
+      "predicted_n": 66,
+      "prompt_per_s": 6.83,
+      "predicted_per_s": 4.28
+    }
+  ],
+  "server_log_tail": "3.36.397.865 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.993 (> 0.100 thold), f_keep = 0.987\n3.36.399.184 I slot launch_slot_: id  0 | task 215 | processing task, is_child = 0\n3.41.777.678 I slot print_timing: id  0 | task 215 | prompt eval time =    2344.43 ms /    15 tokens (  156.30 ms per token,     6.40 tokens per second)\n3.41.777.717 I slot print_timing: id  0 | task 215 |        eval time =    3034.02 ms /    14 tokens (  233.39 ms per token,     4.28 tokens per second)\n3.41.777.721 I slot print_timing: id  0 | task 215 |       total time =    5378.44 ms /    29 tokens\n3.41.777.722 I slot print_timing: id  0 | task 215 |    graphs reused =        188\n3.41.777.724 I slot print_timing: id  0 | task 215 |   graph reallocs =          0    /     0        (same size) / (changed size)\n3.41.779.766 I slot      release: id  0 | task 215 | stop processing: n_tokens = 2250, truncated = 0\n3.41.814.338 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.994 (> 0.100 thold), f_keep = 0.988\n3.41.815.837 I slot launch_slot_: id  0 | task 230 | processing task, is_child = 0\n3.47.137.732 I slot print_timing: id  0 | task 230 | prompt eval time =    2108.84 ms /    14 tokens (  150.63 ms per token,     6.64 tokens per second)\n3.47.137.773 I slot print_timing: id  0 | task 230 |        eval time =    3213.01 ms /    15 tokens (  229.50 ms per token,     4.36 tokens per second)\n3.47.137.775 I slot print_timing: id  0 | task 230 |       total time =    5321.85 ms /    29 tokens\n3.47.137.825 I slot print_timing: id  0 | task 230 |    graphs reused =        201\n3.47.137.827 I slot print_timing: id  0 | task 230 |   graph reallocs =          0    /     0        (same size) / (changed size)\n3.47.139.293 I slot      release: id  0 | task 230 | stop processing: n_tokens = 2250, truncated = 0\n3.47.173.301 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.991 (> 0.100 thold), f_keep = 0.988\n3.47.174.907 I slot launch_slot_: id  0 | task 246 | processing task, is_child = 0\n3.57.277.391 I slot print_timing: id  0 | task 246 | prompt eval time =    3079.11 ms /    21 tokens (  146.62 ms per token,     6.82 tokens per second)\n3.57.277.420 I slot print_timing: id  0 | task 246 |        eval time =    7023.31 ms /    31 tokens (  234.11 ms per token,     4.27 tokens per second)\n3.57.277.423 I slot print_timing: id  0 | task 246 |       total time =   10102.43 ms /    52 tokens\n3.57.277.424 I slot print_timing: id  0 | task 246 |    graphs reused =        230\n3.57.277.426 I slot print_timing: id  0 | task 246 |   graph reallocs =          0    /     0        (same size) / (changed size)\n3.57.278.811 I slot      release: id  0 | task 246 | stop processing: n_tokens = 2273, truncated = 0\n3.57.321.376 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.986 (> 0.100 thold), f_keep = 0.978\n3.57.322.780 I slot launch_slot_: id  0 | task 278 | processing task, is_child = 0\n4.12.771.337 I slot print_timing: id  0 | task 278 | prompt eval time =    5084.44 ms /    32 tokens (  158.89 ms per token,     6.29 tokens per second)\n4.12.771.453 I slot print_timing: id  0 | task 278 |        eval time =   10364.01 ms /    44 tokens (  241.02 ms per token,     4.15 tokens per second)\n4.12.771.490 I slot print_timing: id  0 | task 278 |       total time =   15448.46 ms /    76 tokens\n4.12.771.527 I slot print_timing: id  0 | task 278 |    graphs reused =        272\n4.12.771.557 I slot print_timing: id  0 | task 278 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.12.773.129 I slot      release: id  0 | task 278 | stop processing: n_tokens = 2297, truncated = 0\n4.12.809.877 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.992 (> 0.100 thold), f_keep = 0.967\n4.12.811.229 I slot launch_slot_: id  0 | task 323 | processing task, is_child = 0\n4.17.851.955 I slot print_timing: id  0 | task 323 | prompt eval time =    2696.28 ms /    18 tokens (  149.79 ms per token,     6.68 tokens per second)\n4.17.851.983 I slot print_timing: id  0 | task 323 |        eval time =    2344.40 ms /    10 tokens (  260.49 ms per token,     3.84 tokens per second)\n4.17.851.988 I slot print_timing: id  0 | task 323 |       total time =    5040.68 ms /    28 tokens\n4.17.851.990 I slot print_timing: id  0 | task 323 |    graphs reused =        280\n4.17.851.991 I slot print_timing: id  0 | task 323 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.17.852.541 I slot      release: id  0 | task 323 | stop processing: n_tokens = 2249, truncated = 0\n4.17.898.917 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.992 (> 0.100 thold), f_keep = 0.988\n4.17.900.357 I slot launch_slot_: id  0 | task 334 | processing task, is_child = 0\n4.23.149.828 I slot print_timing: id  0 | task 334 | prompt eval time =    3483.03 ms /    17 tokens (  204.88 ms per token,     4.88 tokens per second)\n4.23.149.933 I slot print_timing: id  0 | task 334 |        eval time =    1766.28 ms /     8 tokens (  252.33 ms per token,     3.96 tokens per second)\n4.23.149.964 I slot print_timing: id  0 | task 334 |       total time =    5249.32 ms /    25 tokens\n4.23.149.992 I slot print_timing: id  0 | task 334 |    graphs reused =        286\n4.23.150.019 I slot print_timing: id  0 | task 334 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.23.150.294 I slot      release: id  0 | task 334 | stop processing: n_tokens = 2246, truncated = 0\n4.23.194.357 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.993 (> 0.100 thold), f_keep = 0.989\n4.23.195.768 I slot launch_slot_: id  0 | task 343 | processing task, is_child = 0\n4.27.381.639 I slot print_timing: id  0 | task 343 | prompt eval time =    2348.00 ms /    16 tokens (  146.75 ms per token,     6.81 tokens per second)\n4.27.381.805 I slot print_timing: id  0 | task 343 |        eval time =    1837.74 ms /     9 tokens (  229.72 ms per token,     4.35 tokens per second)\n4.27.381.855 I slot print_timing: id  0 | task 343 |       total time =    4185.74 ms /    25 tokens\n4.27.381.907 I slot print_timing: id  0 | task 343 |    graphs reused =        293\n4.27.381.950 I slot print_timing: id  0 | task 343 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.27.383.462 I slot      release: id  0 | task 343 | stop processing: n_tokens = 2246, truncated = 0\n4.27.418.816 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.991 (> 0.100 thold), f_keep = 0.989\n4.27.420.295 I slot launch_slot_: id  0 | task 353 | processing task, is_child = 0\n4.38.863.676 I slot print_timing: id  0 | task 353 | prompt eval time =    2908.07 ms /    20 tokens (  145.40 ms per token,     6.88 tokens per second)\n4.38.863.718 I slot print_timing: id  0 | task 353 |        eval time =    8535.24 ms /    37 tokens (  237.09 ms per token,     4.22 tokens per second)\n4.38.863.720 I slot print_timing: id  0 | task 353 |       total time =   11443.31 ms /    57 tokens\n4.38.863.722 I slot print_timing: id  0 | task 353 |    graphs reused =        328\n4.38.863.724 I slot print_timing: id  0 | task 353 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.38.865.708 I slot      release: id  0 | task 353 | stop processing: n_tokens = 2278, truncated = 0\n4.38.902.540 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.991 (> 0.100 thold), f_keep = 0.975\n4.38.904.003 I slot launch_slot_: id  0 | task 391 | processing task, is_child = 0\n4.51.725.597 I slot print_timing: id  0 | task 391 | prompt eval time =    4186.81 ms /    20 tokens (  209.34 ms per token,     4.78 tokens per second)\n4.51.725.635 I slot print_timing: id  0 | task 391 |        eval time =    8634.73 ms /    34 tokens (  261.66 ms per token,     3.82 tokens per second)\n4.51.725.637 I slot print_timing: id  0 | task 391 |       total time =   12821.54 ms /    54 tokens\n4.51.725.639 I slot print_timing: id  0 | task 391 |    graphs reused =        360\n4.51.725.640 I slot print_timing: id  0 | task 391 |   graph reallocs =          0    /     0        (same size) / (changed size)\n4.51.727.419 I slot      release: id  0 | task 391 | stop processing: n_tokens = 2275, truncated = 0\n4.51.764.073 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.993 (> 0.100 thold), f_keep = 0.977\n4.51.765.469 I slot launch_slot_: id  0 | task 426 | processing task, is_child = 0\n5.09.313.001 I slot print_timing: id  0 | task 426 | prompt eval time =    2343.20 ms /    16 tokens (  146.45 ms per token,     6.83 tokens per second)\n5.09.313.081 I slot print_timing: id  0 | task 426 |        eval time =   15204.28 ms /    66 tokens (  233.91 ms per token,     4.28 tokens per second)\n5.09.313.084 I slot print_timing: id  0 | task 426 |       total time =   17547.48 ms /    82 tokens\n5.09.313.086 I slot print_timing: id  0 | task 426 |    graphs reused =        424\n5.09.313.087 I slot print_timing: id  0 | task 426 |   graph reallocs =          0    /     0        (same size) / (changed size)\n5.09.314.548 I slot      release: id  0 | task 426 | stop processing: n_tokens = 2303, truncated = 0\n"
+}

@@ -1,5 +1,10 @@
 # Eco — "Ahora" screen redesign
 
+> **Nota de vigencia (2026-12-10):** la guía 2:1 del visor se retiró; la cámara
+> analiza solo el recorte visible de la banda. La voz es Moonshine Base ES con
+> sherpa-onnx, no Vosk. El LLM generativo ya no existe en la app. El resto del
+> documento describe el sistema visual y sigue siendo la referencia de diseño.
+
 **Status:** design spec, implementation-ready
 **Owner:** design
 **Target:** Infinix Note 40 Pro (1080×2400, Android 14, arm64) and AVD `eco` at 420 dpi

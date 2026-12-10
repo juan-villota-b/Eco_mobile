@@ -11,27 +11,31 @@ android/**/.kotlin/
 *.apk
 *.aab
 *.apks
+*.hprof
 
-# Native, models and generated assets
-vendor/llama.cpp/
+# Modelos y binarios (no se versionan; se preparan con scripts/)
 models/*
 !models/README.md
 android/app/src/main/assets/vision/*.onnx
-android/app/src/main/assets/vosk/*.zip
 android/app/src/main/assets/asr/
 android/app/libs/*.aar
-android/app/src/main/assets/llm/*.gguf
-*.gguf
 *.onnx
 *.pt
+*.pth
+*.gguf
 *.bin
 *.zip
 *.tar.bz2
 
-# Orchestrator state and worktrees
+# Datos generados del router
+data/intent*/
+tools/intent/models/
+tools/intent/.asr_cache/
+
+# Estado de agentes y worktrees
 .slim/
 
-# Runtime and local data
+# Runtime y datos locales
 *.log
 *.tmp
 .DS_Store
@@ -39,11 +43,11 @@ android/app/src/main/assets/llm/*.gguf
 .env.*
 local.properties
 
-# QA and generated evidence
+# QA y artefactos generados
 qa-artifacts/
 dist/
 
-# Keys and secrets
+# Llaves y secretos (nunca se versionan)
 *.jks
 *.keystore
 *.p12
@@ -53,13 +57,9 @@ dist/
 secrets/
 .credentials/
 
+# Python
 __pycache__/
 *.pyc
-
-tools/intent/models/
-tools/intent/.asr_cache/
-
-data/intent/
-data/intent_quick/
-tools/intent/kaggle/__pycache__/
-data/intent_full/
+.pytest_cache/
+.venv/
+venv/

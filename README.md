@@ -1,130 +1,116 @@
 # Eco Android
 
-Asistente para una persona con baja visión en Colombia. Lee billetes con la
-cámara, escucha órdenes en español, habla con TTS y elige la herramienta con un
-**router de intenciones local por texto**. No hay LLM generativo: el dinero, la
-hora, el conteo, los recordatorios y la billetera se ejecutan con código
-determinístico.
+Asistente local para una persona con baja visión en Colombia. Lee billetes con
+la cámara, escucha órdenes en español, responde con TTS y ejecuta acciones
+críticas con código determinístico. No hay OCR ni LLM generativo en el teléfono.
+
+[Documentación](docs/README.md) · [Arquitectura](docs/architecture.md) ·
+[Puesta en marcha](docs/setup.md) · [Pruebas](docs/testing.md)
 
 ## Funcionalidad
 
 - **Billetes**: detector + clasificador ONNX, sin OCR, con cajas y confianza.
-- **Voz**: Moonshine Base ES offline con sherpa-onnx; captura push-to-talk solo mientras se
-  mantiene presionado el botón.
-- **Router de texto**: TF-IDF + regresión logística, 30 tools + `chat` +
-  `unknown`; si duda, pregunta.
+- **Voz offline**: Moonshine Base ES + sherpa-onnx + Silero VAD; push-to-talk y
+  manos libres.
+- **Router local**: TF-IDF + regresión logística, 32 clases, 5,2 MB; si duda,
+  pregunta. Suite JVM: 142 tests.
+- **Agente determinístico**: hora, conteo, billetera, gastos, recordatorios,
+  alarmas, temporizadores, vueltas, porcentajes, linterna y volumen.
 - **Memoria**: última pregunta, última respuesta, último gasto o resumen.
-- **Multi-orden**: ejecuta varias órdenes separadas por y/luego/después.
-- **Recordatorios**: AlarmManager, alarmas exactas y fallback inexacto.
-- **Billetera**: abre contando billetes, confirma el conteo, permite reintentarlo,
-  guarda el historial de aperturas y descuenta cada compra del efectivo.
-- **Accesibilidad**: repetir la última respuesta, volumen y batería por voz.
-- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). Las
-  noticias dan un titular por defecto, aceptan "dos" o "tres" y no repiten los
-  ya leídos en la sesión. Si no
-  hay conexión, responden “No hay conexión a internet”.
-- **UI**: pantalla única para baja visión, cámara grande, conversación tipo
-  registro y pantalla Avanzado oculta con ajustes, métricas y catálogo de tools.
-  Al expandir una tool se ve su resumen, su entrada y la última salida.
+- **Multi-orden**: “dime la hora y anota cinco mil en taxi”.
+- **Billetera**: abre contando, confirma, reintenta, guarda historial y descuenta
+  cada compra.
+- **Noticias**: una por defecto, dos o tres si se piden, sin repetir.
+- **UI accesible**: pantalla Ahora para baja visión y pantalla Avanzado oculta
+  con ajustes, métricas, chats y catálogo de tools.
+- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). El resto
+  es local.
 
-## Skills y tools
+## Arquitectura en una frase
 
-El catálogo vive en `AgentToolCatalog` y alimenta la vista **Avanzado →
-Herramientas del agente**:
+`UI Compose → AgentEngine → (AgentRouter determinístico | IntentRouter TF-IDF) →
+tools determinísticas → stores JSON locales`.
 
-| Skill | Tools |
-|---|---|
-| Asistente general | `time_now`, `help`, `open`, `memory`, `multi` |
-| Voz y accesibilidad | `repeat_last`, `volume_control` |
-| Teléfono | `battery_status`, `system_status` |
-| Clima y noticias | `weather`, `news` |
-| Recordatorios | `reminder`, `reminder_clock`, `reminder_list`, `reminder_cancel` |
-| Linterna y manos libres | `torch`, `hands_free` |
-| Billetes | `inspect_money`, `count_start`, `count_add`, `count_stop`, `count_total` |
-| Billetera | `wallet_open`, `expense_add`, `expense_total`, `expense_list`, `wallet_summary`, `wallet_reset` |
-| Calculadora | `math`, `percent`, `change` |
+El router solo elige la tool. El dinero, la hora, el conteo, los recordatorios y
+la billetera no dependen del modelo. Ver [architecture.md](docs/architecture.md).
 
-Cada tool declara parámetros, query JSON, implementación y un resumen corto.
-La denominación de un billete es un resultado de `inspect_money`, no una tool
-separada.
+## Inicio rápido
 
-## Router de intenciones
-
-- Modelo: `assets/intent_model.json` (TF-IDF de palabras + n-gramas de
-  caracteres, regresión logística).
-- Entrenamiento: `tools/intent/train_router.py`.
-- Loop de ASR para dataset: `tools/intent/asr_loop.py` (gTTS → ffmpeg → Vosk small ES)
-  para aprender los errores del ASR.
-- Inferencia: `nlu/IntentRouter.kt`, Kotlin puro, sin ONNX, sin tokenizer.
-- Si la confianza o el margen son bajos, el router pide una aclaración y no
-  ejecuta una acción crítica.
-
-## Requisitos
-
-- JDK 17
-- Android SDK 35, build-tools 35, platform-tools
-- NDK 28.1, CMake 3.22.1 (solo para el módulo de visión)
-- Gradle 8.13 (wrapper incluido)
-
-## Compilar
+Requisitos: JDK 17, Android SDK 35, `adb`, `curl`, `tar`, `unzip`.
 
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-cd android
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-```
 
-## Instalar
+# Runtime de voz + modelo Moonshine + VAD (rutas ignoradas por git)
+scripts/fetch_asr.sh
 
-```bash
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.juanvillota.eco.debug/com.juanvillota.eco.MainActivity
-```
+# Visión: copia los dos ONNX a android/app/src/main/assets/vision/
+# o define SOURCE_MODELS y ejecuta scripts/fetch_deps.sh
 
-El paquete release es `com.juanvillota.eco`; el debug es
-`com.juanvillota.eco.debug` y puede convivir con el release.
-
-## Tests
-
-```bash
 cd android
 ./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell am start -n com.juanvillota.eco/com.juanvillota.eco.MainActivity
 ```
 
-La suite JVM cubre el router determinístico, el catálogo, los slots, los
-recordatorios, la billetera y la normalización de texto. Las pruebas de teléfono
-se hacen con `adb`/scrcpy sobre el Infinix.
+El APK release con los modelos actuales ronda los **107 MB**. Los modelos
+grandes no se versionan; ver [setup.md](docs/setup.md).
 
-## Assets y modelos
+## Router y modelo
 
-Los binarios no se versionan. Visión y ASR se preparan con
-`scripts/fetch_deps.sh` o se copian desde `models/vision` y `models/voice`.
-El router se versiona como JSON pequeño y no requiere descarga.
+- `android/app/src/main/assets/intent_model.json`: 32 clases, 18.000 features,
+  5,2 MB.
+- Entrenamiento: `tools/intent/train_android_model.py`.
+- Dataset: 75.033 ejemplos, 54,4 % limpios/parafraseados y 45,6 % ruido ASR.
+- Métricas: 99,38 % en held-out limpio/ASR, 97,38 % en test ASR y 96,57 % en
+  test difícil.
+- Multi-orden: 99,20 % exact en 2.000 órdenes concatenadas.
+
+Detalles en [intent-router.md](docs/intent-router.md).
+
+## Voz
+
+- Modelo: Moonshine Base ES v2 cuantizado, ~63 MB.
+- Runtime: sherpa-onnx 2.0.4, CPU, sin red.
+- VAD: Silero.
+- Licencia del modelo: **Moonshine Community License, no comercial** para
+  idiomas distintos del inglés.
+
+Ver [asr.md](docs/asr.md) y [NOTICE.md](NOTICE.md).
 
 ## Privacidad
 
-Imágenes y audio se procesan en el teléfono. Solo clima y noticias consultan
-internet, enviando la ciudad o el tema; no se envían fotos, audio ni
-conversaciones.
-
-## Estado
-
-Versión `0.0.1`. Probado en Infinix X6850 (Android 16, arm64-v8a) y en el AVD
-`eco` (Android 35, x86_64). El APK debug ronda los 90 MB.
+Imágenes, audio, textos, gastos y recordatorios se procesan y guardan en el
+teléfono. Solo clima y noticias consultan internet, enviando la ciudad o el
+tema. No hay cuentas, analytics ni telemetría. Ver [privacy.md](docs/privacy.md).
 
 ## Estructura
 
 ```text
 android/app/src/main/java/com/juanvillota/eco/
-  core/       agente, router determinístico, tools, stores, números y tiempo
-  nlu/        router de intenciones TF-IDF y trazas de tools
-  vision/     ONNX de billetes
+  core/       agente, router determinístico, stores, números y tiempo
+  nlu/        router TF-IDF y features
+  vision/     detector y clasificador ONNX
   speech/     Moonshine/sherpa-onnx, TTS, filtros de audio
-  platform/   clima, noticias, diagnóstico y recordatorios
+  platform/   clima, noticias, recordatorios y diagnóstico
   ui/         Compose: Ahora, Avanzado y componentes
-tools/intent/ dataset, aumento, ASR real, entrenamiento y evaluación
-docs/         diseño, plan y verificación
-scripts/      preparación de dependencias
+tools/intent/ dataset, entrenamiento y evaluación del router
+scripts/      descarga de modelos y verificación
+docs/         arquitectura, setup, pruebas, privacidad e historia
 ```
+
+## Estado
+
+Versión `0.0.1`. Release instalada y probada en un Infinix X6850 (Android 16,
+arm64-v8a); también corre en el AVD `eco` (Android 35, x86_64). La voz se validó
+con una prueba instrumentada y una prueba de micrófono; falta la evaluación con
+30–50 comandos reales. Ver [testing.md](docs/testing.md) y
+[roadmap.md](docs/roadmap.md).
+
+## Licencia
+
+Código: MIT. Modelos y dependencias: ver [NOTICE.md](NOTICE.md). El modelo de
+voz no es comercial; si se distribuye Eco comercialmente, hay que reemplazarlo o
+licenciarlo aparte.
