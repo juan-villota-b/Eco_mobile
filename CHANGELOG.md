@@ -1,0 +1,37 @@
+# Changelog
+
+## 1.0.0 — 2026-12-10
+
+Primera versión instalable de Eco Android.
+
+### Voz
+
+- Moonshine Base ES v2 cuantizado con sherpa-onnx, reemplazando Vosk.
+- Silero VAD para manos libres y buffer completo para push-to-talk.
+- Modelo empaquetado en el APK y copiado a almacenamiento interno en el primer arranque.
+
+### Visión
+
+- Detección y clasificación de billetes con ONNX.
+- El análisis se recorta al área visible del visor.
+- Se retiró la guía central del visor.
+
+### Asistente
+
+- Router TF-IDF de 32 clases, 18.000 features y 5,2 MB.
+- Multi-orden con splitter que respeta números y horas.
+- Memoria de la última pregunta, respuesta, gasto o resumen.
+- Billetera con conteo, confirmación, reintento, historial y descuento.
+- Noticias con cantidad configurable y sin repetir titulares.
+
+### Accesibilidad y plataforma
+
+- UI Compose para baja visión y pantalla Avanzado con catálogo, métricas y trazas.
+- Recordatorios, alarmas, temporizadores, linterna, volumen y batería por voz.
+- Clima y noticias opcionales con fallback sin conexión.
+
+### Distribución
+
+- APK release firmado.
+- Documentación pública, licencia MIT para el código y avisos de terceros.
+- Modelos y binarios fuera del repositorio; se preparan con `scripts/` para desarrollo.

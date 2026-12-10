@@ -9,6 +9,7 @@ android/**/.cxx/
 android/.kotlin/
 android/**/.kotlin/
 *.apk
+!release/*.apk
 *.aab
 *.apks
 *.hprof

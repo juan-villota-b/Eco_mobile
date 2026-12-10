@@ -1,116 +1,102 @@
-# Eco Android
+<p align="center">
+  <img src="docs/images/icon.png" width="96" alt="Eco" />
+</p>
 
-Asistente local para una persona con baja visión en Colombia. Lee billetes con
-la cámara, escucha órdenes en español, responde con TTS y ejecuta acciones
-críticas con código determinístico. No hay OCR ni LLM generativo en el teléfono.
+<h1 align="center">Eco</h1>
 
-[Documentación](docs/README.md) · [Arquitectura](docs/architecture.md) ·
-[Puesta en marcha](docs/setup.md) · [Pruebas](docs/testing.md)
+<p align="center">
+  Asistente de bolsillo para personas con baja visión: lee billetes, cuenta efectivo,
+  lleva la billetera, pone recordatorios y conversa en español. Todo ocurre en el teléfono.
+</p>
 
-## Funcionalidad
+<p align="center">
+  <a href="https://github.com/juan-villota-b/Eco_mobile/releases/latest"><img alt="Descargar APK" src="https://img.shields.io/badge/Descargar-APK%20v1.0.0-F3B33D?style=for-the-badge&logo=android&logoColor=white" /></a>
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" />
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white" />
+  <img alt="Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" />
+  <img alt="Offline" src="https://img.shields.io/badge/Procesamiento-100%25%20local-0A7B83" />
+  <img alt="MIT" src="https://img.shields.io/badge/Código-MIT-blue" />
+</p>
 
-- **Billetes**: detector + clasificador ONNX, sin OCR, con cajas y confianza.
-- **Voz offline**: Moonshine Base ES + sherpa-onnx + Silero VAD; push-to-talk y
-  manos libres.
-- **Router local**: TF-IDF + regresión logística, 32 clases, 5,2 MB; si duda,
-  pregunta. Suite JVM: 142 tests.
-- **Asistente determinístico**: hora, conteo, billetera, gastos, recordatorios,
-  alarmas, temporizadores, vueltas, porcentajes, linterna y volumen.
-- **Memoria**: última pregunta, última respuesta, último gasto o resumen.
-- **Multi-orden**: “dime la hora y anota cinco mil en taxi”.
-- **Billetera**: abre contando, confirma, reintenta, guarda historial y descuenta
-  cada compra.
-- **Noticias**: una por defecto, dos o tres si se piden, sin repetir.
-- **UI accesible**: pantalla Ahora para baja visión y pantalla Avanzado oculta
-  con ajustes, métricas, chats y catálogo de tools.
-- **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). El resto
-  es local.
+## Capturas
 
-## Arquitectura en una frase
+<p align="center">
+  <img src="docs/images/android-now.png" width="23%" alt="Pantalla principal de Eco" />
+  <img src="docs/images/android-camera.png" width="23%" alt="Detección de un billete de 10.000" />
+  <img src="docs/images/android-wallet.png" width="23%" alt="Historial de la billetera" />
+  <img src="docs/images/android-advanced.png" width="23%" alt="Pantalla avanzada con modelos y métricas" />
+</p>
 
-`UI Compose → AgentEngine → (AgentRouter determinístico | IntentRouter TF-IDF) →
-tools determinísticas → stores JSON locales`.
+## Descargar e instalar
 
-El router solo elige la tool. El dinero, la hora, el conteo, los recordatorios y
-la billetera no dependen del modelo. Ver [architecture.md](docs/architecture.md).
+1. Descarga el APK desde **[Releases](https://github.com/juan-villota-b/Eco_mobile/releases/latest)**.
+2. Abre el archivo en el teléfono y permite “Instalar apps desconocidas” para el navegador o el explorador de archivos.
+3. Concede cámara, micrófono y notificaciones cuando la app las pida.
 
-## Inicio rápido
+**Requisitos**
 
-Requisitos: JDK 17, Android SDK 35, `adb`, `curl`, `tar`, `unzip`.
+- Android **8.0 (API 26)** o superior.
+- Arquitectura **arm64-v8a** (cualquier teléfono moderno) o **x86_64** (emulador).
+- Alrededor de **250 MB libres**: el APK pesa ~107 MB y el modelo de voz se copia una vez al almacenamiento interno.
+- Cámara trasera para leer billetes; micrófono para órdenes de voz. La app funciona sin conexión.
 
-```bash
-export ANDROID_HOME="$HOME/Android/Sdk"
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+> La versión publicada está firmada para instalación directa (sideload). No está publicada en Google Play.
 
-# Runtime de voz + modelo Moonshine + VAD (rutas ignoradas por git)
-scripts/fetch_asr.sh
+## Qué hace
 
-# Visión: copia los dos ONNX a android/app/src/main/assets/vision/
-# o define SOURCE_MODELS y ejecuta scripts/fetch_deps.sh
+| Área | Detalle |
+|---|---|
+| **Billetes** | Detector y clasificador ONNX de 7 denominaciones, sin OCR, con cajas y confianza. |
+| **Voz** | Moonshine Base ES + sherpa-onnx + Silero VAD. Push-to-talk y manos libres, offline. |
+| **Billetera** | Abre contando billetes, confirma, reintenta, guarda historial y descuenta cada compra. |
+| **Gastos** | Anota compras, consulta el total y la lista del día. |
+| **Recordatorios** | Alarmas, temporizadores y recordatorios con AlarmManager. |
+| **Cálculo** | Sumas, restas, porcentajes y vueltas en pesos colombianos. |
+| **Memoria** | Última pregunta, última respuesta, último gasto o resumen de la conversación. |
+| **Multi-orden** | “Dime la hora y anota cinco mil en taxi”. |
+| **Accesibilidad** | UI de bajo ruido visual, texto grande, repetición por voz, volumen y batería. |
+| **Online opcional** | Clima (Open-Meteo) y noticias (Google News RSS). El resto es local. |
 
-cd android
-./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell am start -n com.juanvillota.eco/com.juanvillota.eco.MainActivity
-```
+## Cómo está pensado
 
-El APK release con los modelos actuales ronda los **107 MB**. Los modelos
-grandes no se versionan; ver [setup.md](docs/setup.md).
+Eco separa lo crítico de lo conversacional:
 
-## Router y modelo
+- **Router local**: TF-IDF + regresión logística, 32 clases y 5,2 MB. Elige la tool; si duda, pregunta.
+- **Reglas determinísticas**: hora, dinero, conteo, recordatorios, vueltas y billetera no pasan por ningún modelo generativo.
+- **Sin OCR y sin LLM generativo en el teléfono**. El audio y las imágenes no salen del dispositivo.
+- **Stores JSON locales** para chats, gastos, conteo, recordatorios y ajustes.
 
-- `android/app/src/main/assets/intent_model.json`: 32 clases, 18.000 features,
-  5,2 MB.
-- Entrenamiento: `tools/intent/train_android_model.py`.
-- Dataset: 75.033 ejemplos, 54,4 % limpios/parafraseados y 45,6 % ruido ASR.
-- Métricas: 99,38 % en held-out limpio/ASR, 97,38 % en test ASR y 96,57 % en
-  test difícil.
-- Multi-orden: 99,20 % exact en 2.000 órdenes concatenadas.
-
-Detalles en [intent-router.md](docs/intent-router.md).
-
-## Voz
-
-- Modelo: Moonshine Base ES v2 cuantizado, ~63 MB.
-- Runtime: sherpa-onnx 2.0.4, CPU, sin red.
-- VAD: Silero.
-- Licencia del modelo: **Moonshine Community License, no comercial** para
-  idiomas distintos del inglés.
-
-Ver [asr.md](docs/asr.md) y [NOTICE.md](NOTICE.md).
+La arquitectura completa está en [docs/architecture.md](docs/architecture.md).
 
 ## Privacidad
 
-Imágenes, audio, textos, gastos y recordatorios se procesan y guardan en el
-teléfono. Solo clima y noticias consultan internet, enviando la ciudad o el
-tema. No hay cuentas, analytics ni telemetría. Ver [privacy.md](docs/privacy.md).
+- Cámara, micrófono, textos, gastos y recordatorios se procesan y guardan en el teléfono.
+- Solo **clima** y **noticias** consultan internet, enviando la ciudad o el tema.
+- No hay cuentas, analytics, publicidad ni telemetría.
+- El modelo de voz Moonshine ES tiene licencia **no comercial**; ver [NOTICE.md](NOTICE.md).
 
-## Estructura
+Más detalle en [docs/privacy.md](docs/privacy.md).
 
-```text
-android/app/src/main/java/com/juanvillota/eco/
-  core/       asistente, router determinístico, stores, números y tiempo
-  nlu/        router TF-IDF y features
-  vision/     detector y clasificador ONNX
-  speech/     Moonshine/sherpa-onnx, TTS, filtros de audio
-  platform/   clima, noticias, recordatorios y diagnóstico
-  ui/         Compose: Ahora, Avanzado y componentes
-tools/intent/ dataset, entrenamiento y evaluación del router
-scripts/      descarga de modelos y verificación
-docs/         arquitectura, setup, pruebas, privacidad e historia
-```
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Capas, flujo de una orden y límites de determinismo. |
+| [docs/intent-router.md](docs/intent-router.md) | Router, dataset, métricas y multi-orden. |
+| [docs/asr.md](docs/asr.md) | Moonshine, sherpa-onnx, VAD y evaluación. |
+| [docs/testing.md](docs/testing.md) | 142 tests JVM y prueba instrumentada en el Infinix. |
+| [docs/privacy.md](docs/privacy.md) | Datos, permisos y conexiones. |
+| [docs/README.md](docs/README.md) | Índice completo. |
 
 ## Estado
 
-Versión `0.0.1`. Release instalada y probada en un Infinix X6850 (Android 16,
-arm64-v8a); también corre en el AVD `eco` (Android 35, x86_64). La voz se validó
-con una prueba instrumentada y una prueba de micrófono; falta la evaluación con
-30–50 comandos reales. Ver [testing.md](docs/testing.md) y
-[roadmap.md](docs/roadmap.md).
+- Versión **1.0.0** (`versionCode 2`).
+- APK release firmado, probado en un Infinix X6850 (Android 16, arm64-v8a) y en el AVD `eco` (Android 35, x86_64).
+- Suite JVM: **142 tests, 0 fallos**.
+- Voz validada con prueba instrumentada y micrófono; falta la evaluación con 30–50 comandos de la voz del usuario.
 
 ## Licencia
 
-Código: MIT. Modelos y dependencias: ver [NOTICE.md](NOTICE.md). El modelo de
-voz no es comercial; si se distribuye Eco comercialmente, hay que reemplazarlo o
-licenciarlo aparte.
+Código: **MIT** (ver [LICENSE](LICENSE)). Modelos y dependencias: ver [NOTICE.md](NOTICE.md).
+El modelo de voz no es comercial; si Eco se distribuye comercialmente, hay que
+reemplazarlo o licenciarlo aparte.
