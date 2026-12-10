@@ -95,4 +95,42 @@ class ExpenseStoreTest {
         assertEquals(0L, nextDay.remaining)
         assertEquals(0L, nextDay.spent)
     }
+
+    @Test
+    fun recordsWalletMovementsWithCountedBills() {
+        val path = File(dir(), "expenses.json")
+        val store = ExpenseStore(path)
+        store.openCash(
+            100_000L,
+            now = dayOne,
+            source = ExpenseStore.SOURCE_COUNT,
+            bills = mapOf(50_000 to 2),
+        )
+        store.addCash(
+            20_000L,
+            now = dayOne,
+            source = ExpenseStore.SOURCE_COUNT,
+            bills = mapOf(20_000 to 1),
+        )
+        val history = store.walletHistory()
+        assertEquals(listOf("open", "add"), history.map { it.kind })
+        assertEquals(100_000L, history[0].balanceAfter)
+        assertEquals(120_000L, history[1].balanceAfter)
+        assertEquals(mapOf(50_000 to 2), history[0].bills)
+        assertEquals(120_000L, store.cashSummary(dayOne).openingCash)
+
+        val reloaded = ExpenseStore(path)
+        assertEquals(2, reloaded.walletHistory().size)
+        assertEquals(120_000L, reloaded.cashSummary(dayOne).openingCash)
+    }
+
+    @Test
+    fun resetKeepsTheWalletHistory() {
+        val store = ExpenseStore(null as File?)
+        store.openCash(50_000L, now = dayOne)
+        store.resetCash(dayOne)
+        val last = store.walletHistory().last()
+        assertEquals("reset", last.kind)
+        assertEquals(0L, last.balanceAfter)
+    }
 }

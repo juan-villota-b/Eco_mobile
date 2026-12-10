@@ -219,7 +219,7 @@ object AgentToolCatalog {
         ToolSpec(
             name = "count_stop",
             title = "Terminar conteo",
-            description = "Cierra el conteo y entrega el total.",
+            description = "Cierra el conteo y, si viene de la billetera, pide confirmación.",
             query = """{"tool":"count_stop","args":{}}""",
             implementation = """Ledger.stop() → resumen""",
         ),
@@ -233,13 +233,14 @@ object AgentToolCatalog {
         ToolSpec(
             name = "wallet_open",
             title = "Abrir billetera del día",
-            description = "Registra el efectivo que tienes en el bolsillo al empezar el día.",
+            description = "Inicia un conteo para abrir o aumentar la billetera; también registra un monto dicho.",
             parameters = listOf(
                 ToolParameter("cash", "número", false, "Efectivo inicial en pesos."),
+                ToolParameter("expected", "número", false, "Monto esperado al contar."),
                 ToolParameter("from_count", "true|false", false, "Usar el total del conteo."),
             ),
-            query = """{"tool":"wallet_open","args":{"cash":100000}}""",
-            implementation = """ExpenseStore.openCash(cash, now)""",
+            query = """{"tool":"wallet_open","args":{}}""",
+            implementation = """Ledger → confirmación → ExpenseStore.openCash/addCash""",
         ),
         ToolSpec(
             name = "expense_add",
@@ -269,9 +270,9 @@ object AgentToolCatalog {
         ToolSpec(
             name = "wallet_summary",
             title = "Resumen de la billetera",
-            description = "Dice cuánto tenías, cuánto has gastado y cuánto te queda hoy.",
+            description = "Dice cuánto tenías, cuánto has gastado, cuánto queda y cómo se abrió la billetera.",
             query = """{"tool":"wallet_summary","args":{}}""",
-            implementation = """ExpenseStore.cashSummary(now)""",
+            implementation = """ExpenseStore.cashSummary(now) + walletHistory()""",
         ),
         ToolSpec(
             name = "wallet_reset",
@@ -416,13 +417,13 @@ object AgentToolCatalog {
         "inspect_money" -> "Reconoce el billete visible; no hay OCR."
         "count_start" -> "Inicia o reinicia el conteo; enciende la cámara."
         "count_add" -> "Agrega, sigue o deshace el último billete del conteo."
-        "count_stop" -> "Cierra el conteo y entrega el total."
+        "count_stop" -> "Cierra el conteo; si es de billetera, pide confirmación."
         "count_total" -> "Total parcial sin cerrar el conteo."
-        "wallet_open" -> "Registra el efectivo inicial del día."
+        "wallet_open" -> "Cuenta billetes para abrir o aumentar la billetera; confirma y guarda el historial."
         "expense_add" -> "Anota una compra y la descuenta del efectivo."
         "expense_total" -> "Suma de los gastos anotados hoy."
         "expense_list" -> "Lista las compras anotadas hoy."
-        "wallet_summary" -> "Cuánto tenías, cuánto gastaste y cuánto queda."
+        "wallet_summary" -> "Saldo actual e historial de aperturas y conteos."
         "wallet_reset" -> "Borra efectivo y compras de hoy; pide confirmación."
         "math" -> "Dos números y un operador; resultado en pesos."
         "percent" -> "Calcula el porcentaje de un monto."

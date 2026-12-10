@@ -450,4 +450,90 @@ class AgentEngineTest {
         assertEquals("memory", result.action)
         assertTrue(result.spoken.contains("hablamos"))
     }
+
+    @Test
+    fun walletOpeningCountsBillsConfirmsAndPersists() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        val started = h.engine.handle("Abre la billetera")
+        assertEquals("count_start", started.action)
+        assertTrue(started.spoken.contains("contar"))
+        assertTrue(h.ledger.snapshot().counting)
+
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Cuenta este billete")
+        val stopped = h.engine.handle("Termina de contar")
+        assertEquals("wallet_confirm", stopped.action)
+        assertTrue(stopped.spoken.contains("cuarenta mil"))
+        assertFalse(h.ledger.snapshot().counting)
+
+        val confirmed = h.engine.handle("Sí")
+        assertEquals("wallet_open", confirmed.action)
+        assertEquals(40_000L, h.expenses.cashSummary(h.now).openingCash)
+        val movement = h.expenses.walletHistory().last()
+        assertEquals("open", movement.kind)
+        assertEquals(2, movement.bills[20_000])
+    }
+
+    @Test
+    fun walletCountCanBeRetriedBeforeOpening() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(10_000)))
+        h.engine.handle("Pon plata en la billetera")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Termina de contar")
+
+        val retry = h.engine.handle("Reintenta el conteo")
+        assertEquals("count_start", retry.action)
+        assertEquals(0L, h.ledger.snapshot().total)
+        assertTrue(h.ledger.snapshot().counting)
+
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Termina de contar")
+        h.engine.handle("Sí")
+        assertEquals(10_000L, h.expenses.cashSummary(h.now).openingCash)
+    }
+
+    @Test
+    fun addsCashToAnAlreadyOpenWallet() = runTest {
+        val h = harness()
+        h.engine.handle("Empecé el día con cien mil pesos")
+        val added = h.engine.handle("Agrega cincuenta mil a la billetera")
+        assertEquals("wallet_open", added.action)
+        assertEquals(150_000L, h.expenses.cashSummary(h.now).openingCash)
+        assertEquals("add", h.expenses.walletHistory().last().kind)
+    }
+
+    @Test
+    fun answersTheLastWalletOpeningAndCount() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        h.engine.handle("Abre la billetera")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Termina de contar")
+        h.engine.handle("Sí")
+
+        val opening = h.engine.handle("¿Cómo abrí la billetera?")
+        assertEquals("wallet_history", opening.action)
+        assertTrue(opening.spoken.contains("veinte mil"))
+
+        val counted = h.engine.handle("¿Cuánto conté?")
+        assertEquals("wallet_history", counted.action)
+        assertTrue(counted.spoken.contains("1 de veinte mil"))
+    }
+
+    @Test
+    fun expensesSubtractFromTheCountedWallet() = runTest {
+        val h = harness(vision = FakeVisionPort(visionOf(20_000)))
+        h.engine.handle("Abre la billetera")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Cuenta este billete")
+        h.engine.handle("Termina de contar")
+        h.engine.handle("Sí")
+
+        val spend = h.engine.handle("Gasté quince mil en taxi")
+        assertEquals("expense_add", spend.action)
+        assertTrue(spend.spoken.contains("Te quedan veinticinco mil pesos"))
+
+        val summary = h.engine.handle("¿Cuánto me queda?")
+        assertEquals("wallet_summary", summary.action)
+        assertTrue(summary.spoken.contains("veinticinco mil pesos"))
+    }
 }

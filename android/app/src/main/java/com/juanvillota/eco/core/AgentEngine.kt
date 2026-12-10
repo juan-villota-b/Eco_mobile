@@ -29,6 +29,12 @@ private data class PendingIntent(
     val confidence: Float? = null,
 )
 
+/** A wallet opening built from a bill count that still needs confirmation. */
+private data class WalletCountFlow(
+    val expected: Long?,
+    val startedAt: Long,
+)
+
 class AgentEngine(
     private val appContext: Context?,
     private val settings: SettingsStore,
@@ -73,6 +79,7 @@ class AgentEngine(
     private var traceRoute: String = ""
     private var traceArguments: Map<String, String> = emptyMap()
     private var pending: PendingIntent? = null
+    private var walletCount: WalletCountFlow? = null
     private val deliveredNews = LinkedHashSet<String>()
 
     suspend fun handle(text: String, source: String = "text"): AgentResult {
@@ -198,15 +205,41 @@ class AgentEngine(
 
     fun countSnapshot(): CountUpdate = ledger.snapshot()
 
+    /** True while a bill count will become a wallet opening. */
+    fun walletCountActive(): Boolean = walletCount != null
+
     fun pendingReminders(): List<Reminder> = reminders.pending()
 
     private suspend fun resolvePending(text: String, now: Long): AgentResult? {
         val p = pending ?: return null
-        if (now - p.createdAt > 180_000L) {
+        val timeout = if (p.awaiting == "wallet_confirm") 600_000L else 180_000L
+        if (now - p.createdAt > timeout) {
             pending = null
+            if (p.awaiting == "wallet_confirm") walletCount = null
             return null
         }
         val folded = TextSupport.foldLower(text)
+        if (p.awaiting == "wallet_confirm") {
+            if (isWalletRetry(folded)) {
+                pending = null
+                return walletRecount(now)
+            }
+            if (isAffirmative(folded)) {
+                pending = null
+                return walletConfirm(now)
+            }
+            if (isNegative(folded)) {
+                pending = null
+                walletCount = null
+                return AgentResult(
+                    "wallet_confirm",
+                    "Listo, no abro la billetera. El conteo queda guardado; " +
+                        "di reintenta para volver a contar.",
+                )
+            }
+            pending = null
+            return null
+        }
         if (p.awaiting == "confirm") {
             if (isAffirmative(folded)) {
                 pending = null
@@ -234,6 +267,12 @@ class AgentEngine(
 
     private fun isNegative(folded: String): Boolean =
         Regex("""\b(no|nop|nel|dejalo|cancela|olvidalo|olvidalo)\b""").containsMatchIn(folded)
+
+    private fun isWalletRetry(folded: String): Boolean =
+        Regex(
+            """\b(reintenta|reintentar|repite|repetir|vuelve a contar|otra vez|de nuevo""" +
+                """|reinicia|reiniciar)\b""",
+        ).containsMatchIn(folded)
 
     private suspend fun performPending(
         p: PendingIntent,
@@ -350,9 +389,17 @@ class AgentEngine(
 
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
         val decision = intentRouter?.route(text)
+        val walletRoute = resolveRoute(text, now)
+        if (walletRoute != null && walletRoute.action in WALLET_FLOW_ACTIONS) {
+            traceTool = toolNameForAction(walletRoute.action)
+            traceArguments = walletRoute.arguments.mapValues { it.value.toString() }
+            traceInput = "texto: " + text + "\nargs: " + traceArguments
+            traceRoute = walletRoute.action
+            return execute(walletRoute, text, "router", now)
+        }
         if (decision != null) {
             if (decision.tool != null && !decision.needsClarification) {
-                val route = resolveRoute(text, now)
+                val route = walletRoute
                 traceTool = decision.tool
                 traceConfidence = decision.confidence
                 traceArguments = (route?.arguments ?: emptyMap())
@@ -406,7 +453,7 @@ class AgentEngine(
                 return AgentResult("clarify", question)
             }
         }
-        val route = resolveRoute(text, now)
+        val route = walletRoute
         if (route != null) {
             traceTool = toolNameForAction(route.action)
             traceArguments = route.arguments.mapValues { it.value.toString() }
@@ -545,7 +592,7 @@ class AgentEngine(
         "count_add" -> "¿Agrego este billete al conteo?"
         "count_stop" -> "¿Termino el conteo?"
         "count_total" -> "¿Quieres el total del conteo?"
-        "wallet_open" -> "¿Con cuánto efectivo empiezas el día?"
+        "wallet_open" -> "¿Con cuánto efectivo empiezas, o quieres contar los billetes?"
         "expense_add" -> "¿Cuánto gastaste y en qué?"
         "expense_total" -> "¿Quieres el total de gastos de hoy?"
         "expense_list" -> "¿Quieres la lista de compras de hoy?"
@@ -569,6 +616,9 @@ class AgentEngine(
         action == "expense_add" -> "expense_add"
         action == "expense_total" -> "expense_total"
         action == "expense_list" -> "expense_list"
+        action == "wallet_history" -> "wallet_summary"
+        action == "wallet_count" || action == "wallet_add" ||
+            action == "wallet_recount" || action == "wallet_confirm" -> "wallet_open"
         action.startsWith("wallet_") -> action
         action == "count_start" || action == "ledger_reset" -> "count_start"
         action == "count_add" || action == "count_continue" ||
@@ -599,8 +649,10 @@ class AgentEngine(
         "expense_add" -> setOf("expense_add")
         "expense_total" -> setOf("expense_total")
         "expense_list" -> setOf("expense_list")
-        "wallet_open" -> setOf("wallet_open")
-        "wallet_summary" -> setOf("wallet_summary")
+        "wallet_open" -> setOf(
+            "wallet_open", "wallet_add", "wallet_count", "wallet_recount", "wallet_history",
+        )
+        "wallet_summary" -> setOf("wallet_summary", "wallet_history")
         "wallet_reset" -> setOf("wallet_reset")
         "count_start" -> setOf("count_start", "ledger_reset")
         "count_add" -> setOf("count_add", "count_continue", "ledger_undo")
@@ -851,10 +903,24 @@ class AgentEngine(
             )
             "count_stop" -> {
                 ledger.stop()
-                AgentResult(
-                    "count_stop",
-                    "Conteo terminado. ${countSummary(ledger.snapshot(), detail = true)}",
-                )
+                val snapshot = ledger.snapshot()
+                if (walletCount != null) {
+                    val question = walletConfirmText(snapshot, walletCount?.expected)
+                    pending = PendingIntent(
+                        tool = "wallet_open",
+                        question = question,
+                        originalText = "Termina de contar",
+                        awaiting = "wallet_confirm",
+                        createdAt = now,
+                        slots = mapOf("source" to ExpenseStore.SOURCE_COUNT),
+                    )
+                    AgentResult("wallet_confirm", question)
+                } else {
+                    AgentResult(
+                        "count_stop",
+                        "Conteo terminado. ${countSummary(snapshot, detail = true)}",
+                    )
+                }
             }
             "count_total" -> AgentResult(
                 "count_total",
@@ -879,6 +945,11 @@ class AgentEngine(
             "expense_total" -> expenseTotal(now)
             "expense_list" -> expenseList(now)
             "wallet_open" -> walletOpen(arguments, now)
+            "wallet_add" -> walletAdd(arguments, now)
+            "wallet_count" -> walletCountStart(arguments, now)
+            "wallet_recount" -> walletRecount(now)
+            "wallet_history" -> walletHistory(arguments, now)
+            "wallet_confirm" -> walletConfirm(now)
             "wallet_summary" -> walletSummary(now)
             "wallet_reset" -> walletReset(now)
             "torch_on" -> AgentResult("torch_on", "Enciendo el flash.")
@@ -1191,28 +1262,182 @@ class AgentEngine(
 
     private fun walletOpen(arguments: Map<String, Any>, now: Long): AgentResult {
         val counted = arguments["from_count"] == true
+        if (counted) {
+            val snapshot = ledger.snapshot()
+            if (snapshot.count <= 0) {
+                return startWalletCount(null, now)
+            }
+            return openFromCount(snapshot, now)
+        }
         val cash = (arguments["cash"] as? Number)?.toLong()
-            ?: if (counted) ledger.snapshot().total else 0L
-        if (cash <= 0L) {
+        if (cash == null || cash <= 0L) {
+            return walletCountStart(emptyMap(), now)
+        }
+        walletCount = null
+        val summary = expenses.openCash(cash, now, source = ExpenseStore.SOURCE_MANUAL)
+        return AgentResult("wallet_open", walletOpenedText(summary, countedBills = false))
+    }
+
+    private fun walletCountStart(arguments: Map<String, Any>, now: Long): AgentResult {
+        val expected = (arguments["expected"] as? Number)?.toLong()
+            ?: (arguments["cash"] as? Number)?.toLong()
+        val snapshot = ledger.snapshot()
+        if (snapshot.counting) {
+            walletCount = WalletCountFlow(expected ?: walletCount?.expected, now)
             return AgentResult(
-                "wallet_open",
-                "Dime con cuánto efectivo empiezas. Por ejemplo: empecé el día con cien mil pesos.",
+                "count_start",
+                "Sigo contando el efectivo de la billetera. " +
+                    countSummary(snapshot, detail = false) +
+                    " Cuando termines, di listo o termina de contar.",
             )
         }
-        val summary = expenses.openCash(cash, now)
+        if (snapshot.count > 0) {
+            walletCount = WalletCountFlow(expected ?: walletCount?.expected, now)
+            val question = walletConfirmText(snapshot, walletCount?.expected)
+            pending = PendingIntent(
+                tool = "wallet_open",
+                question = question,
+                originalText = "Abre la billetera",
+                awaiting = "wallet_confirm",
+                createdAt = now,
+                slots = mapOf("source" to ExpenseStore.SOURCE_COUNT),
+            )
+            return AgentResult("wallet_confirm", question)
+        }
+        return startWalletCount(expected, now)
+    }
+
+    private fun startWalletCount(expected: Long?, now: Long, retry: Boolean = false): AgentResult {
+        ledger.start()
+        walletCount = WalletCountFlow(expected, now)
+        val target = expected?.takeIf { it > 0L }?.let {
+            " Espero ${SpanishNumbers.amountToWords(it)}."
+        }.orEmpty()
+        val lead = if (retry) {
+            "Conteo reiniciado."
+        } else {
+            "Vamos a contar el efectivo de la billetera."
+        }
+        return AgentResult(
+            "count_start",
+            "$lead Muestra un billete a la vez.$target Cuando termines, di listo o " +
+                "termina de contar. Si te equivocas, di deshaz el último billete.",
+        )
+    }
+
+    private fun walletRecount(now: Long): AgentResult {
+        val expected = walletCount?.expected
+        return startWalletCount(expected, now, retry = true)
+    }
+
+    private fun walletConfirmText(
+        snapshot: CountUpdate,
+        expected: Long?,
+    ): String {
+        if (snapshot.count == 0) {
+            return "No conté ningún billete. ¿Reintentas el conteo o lo cancelas?"
+        }
+        val base = "Conteo terminado. ${countSummary(snapshot, detail = true)}"
+        val target = expected?.takeIf { it > 0L && it != snapshot.total }?.let { value ->
+            val difference = if (value > snapshot.total) value - snapshot.total else snapshot.total - value
+            " Esperabas ${SpanishNumbers.amountToWords(value)}; hay una diferencia de " +
+                "${SpanishNumbers.amountToWords(difference)}."
+        }.orEmpty()
+        return "$base$target ¿Confirmas que ese efectivo entra a la billetera? " +
+            "Di sí, no, o reintenta el conteo."
+    }
+
+    private fun walletConfirm(now: Long): AgentResult {
+        val snapshot = ledger.snapshot()
+        walletCount = null
+        ledger.stop()
+        if (snapshot.count <= 0) {
+            return AgentResult(
+                "wallet_open",
+                "No hay billetes contados. Di reintenta el conteo para volver a empezar.",
+            )
+        }
+        return openFromCount(snapshot, now)
+    }
+
+    private fun openFromCount(snapshot: CountUpdate, now: Long): AgentResult {
+        walletCount = null
+        val previous = expenses.cashSummary(now)
+        val adding = previous.openedAt > 0L
+        val summary = if (adding) {
+            expenses.addCash(
+                snapshot.total,
+                now,
+                source = ExpenseStore.SOURCE_COUNT,
+                bills = snapshot.byDenomination,
+            )
+        } else {
+            expenses.openCash(
+                snapshot.total,
+                now,
+                source = ExpenseStore.SOURCE_COUNT,
+                bills = snapshot.byDenomination,
+            )
+        }
+        val detail = countSummary(snapshot, detail = true)
+        val lead = if (adding) {
+            "Agregué el conteo a la billetera. $detail"
+        } else {
+            "Billetera abierta con el conteo. $detail"
+        }
+        return AgentResult("wallet_open", walletOpenedText(summary, countedBills = true, lead = lead))
+    }
+
+    private fun walletAdd(arguments: Map<String, Any>, now: Long): AgentResult {
+        val cash = (arguments["cash"] as? Number)?.toLong() ?: 0L
+        if (cash <= 0L) return walletCountStart(emptyMap(), now)
+        walletCount = null
+        val summary = expenses.addCash(cash, now, source = ExpenseStore.SOURCE_MANUAL)
         return AgentResult(
             "wallet_open",
-            "Billetera abierta con ${SpanishNumbers.amountToWords(summary.openingCash)}. " +
-                "Cada compra que anotes se descontará de ese efectivo.",
+            "Agregué ${SpanishNumbers.amountToWords(cash)} a la billetera. " +
+                walletBalanceText(summary),
         )
+    }
+
+    private fun walletOpenedText(
+        summary: CashSummary,
+        countedBills: Boolean,
+        lead: String = "",
+    ): String {
+        val opening = if (lead.isNotBlank()) {
+            lead
+        } else if (countedBills) {
+            "Billetera abierta con ${SpanishNumbers.amountToWords(summary.openingCash)}."
+        } else {
+            "Billetera abierta con ${SpanishNumbers.amountToWords(summary.openingCash)}. " +
+                "Cada compra que anotes se descontará de ese efectivo."
+        }
+        return "$opening ${walletBalanceText(summary)}"
+    }
+
+    private fun walletBalanceText(summary: CashSummary): String {
+        val remaining = if (summary.remaining >= 0L) {
+            "te quedan ${SpanishNumbers.amountToWords(summary.remaining)}"
+        } else {
+            "te faltan ${SpanishNumbers.amountToWords(-summary.remaining)}"
+        }
+        return "Tienes ${SpanishNumbers.amountToWords(summary.openingCash)} y $remaining."
     }
 
     private fun walletSummary(now: Long): AgentResult {
         val summary = expenses.cashSummary(now)
         if (summary.openedAt <= 0L) {
+            val snapshot = ledger.snapshot()
+            val pendingCount = if (snapshot.count > 0) {
+                " Tienes ${countSummary(snapshot, detail = false)} sin abrir; " +
+                    "di abre la billetera con el conteo."
+            } else {
+                " Di: pon plata en la billetera, y la contamos."
+            }
             return AgentResult(
                 "wallet_summary",
-                "Todavía no has abierto la billetera hoy. Dime con cuánto efectivo empiezas.",
+                "Todavía no has abierto la billetera hoy.$pendingCount",
             )
         }
         val purchases = if (summary.purchases == 1) "1 compra" else "${summary.purchases} compras"
@@ -1225,13 +1450,90 @@ class AgentEngine(
             "wallet_summary",
             "Tenías ${SpanishNumbers.amountToWords(summary.openingCash)}, " +
                 "has gastado ${SpanishNumbers.amountToWords(summary.spent)} en $purchases. " +
-                "$remaining.",
+                "$remaining. Di historial de la billetera para ver cómo la abrí.",
         )
     }
 
+    private fun walletHistory(arguments: Map<String, Any>, now: Long): AgentResult {
+        val field = (arguments["field"] as? String) ?: "history"
+        val movements = expenses.walletHistory(limit = if (field == "history") 4 else 20)
+        if (movements.isEmpty()) {
+            val snapshot = ledger.snapshot()
+            if (snapshot.count > 0) {
+                return AgentResult(
+                    "wallet_history",
+                    "Todavía no hay una apertura registrada. Tienes " +
+                        countSummary(snapshot, detail = false) +
+                        " Di abre la billetera con el conteo.",
+                )
+            }
+            return AgentResult(
+                "wallet_history",
+                "Todavía no hay movimientos de billetera.",
+            )
+        }
+        val selected = when (field) {
+            "last_open" -> movements.lastOrNull { it.kind == "open" }
+            "last_count" -> movements.lastOrNull { it.bills.isNotEmpty() }
+            else -> null
+        }
+        if (field != "history") {
+            if (selected == null) {
+                return AgentResult(
+                    "wallet_history",
+                    if (field == "last_count") {
+                        "Todavía no hay un conteo guardado en la billetera."
+                    } else {
+                        "Todavía no hay una apertura guardada en la billetera."
+                    },
+                )
+            }
+            val prefix = if (field == "last_count") "En el último conteo: " else ""
+            return AgentResult(
+                "wallet_history",
+                prefix + walletMovementText(selected, now) + walletCurrentBalance(now),
+            )
+        }
+        val text = movements.asReversed().joinToString(" ") { walletMovementText(it, now) }
+        return AgentResult(
+            "wallet_history",
+            "Esto es lo último de la billetera: $text" + walletCurrentBalance(now),
+        )
+    }
+
+    private fun walletMovementText(movement: WalletMovement, now: Long): String {
+        val whenText = SpanishTime.spokenDateTime(movement.at, now)
+        val bills = walletBillsText(movement.bills)
+        return when (movement.kind) {
+            "open" -> "Abrí la billetera $whenText con " +
+                "${SpanishNumbers.amountToWords(movement.balanceAfter)}.$bills"
+            "add" -> "Agregué ${SpanishNumbers.amountToWords(movement.amount)} $whenText; " +
+                "la billetera quedó en ${SpanishNumbers.amountToWords(movement.balanceAfter)}.$bills"
+            "reset" -> "Reinicié la billetera $whenText."
+            else -> "Movimiento de ${SpanishNumbers.amountToWords(movement.amount)} $whenText."
+        }
+    }
+
+    private fun walletBillsText(bills: Map<Int, Int>): String {
+        if (bills.isEmpty()) return ""
+        val parts = bills.entries.sortedByDescending { it.key }.joinToString(" y ") {
+            "${it.value} de ${SpanishNumbers.denominationToWords(it.key, includeCurrency = false)}"
+        }
+        return " Conté $parts."
+    }
+
+    private fun walletCurrentBalance(now: Long): String {
+        val summary = expenses.cashSummary(now)
+        return if (summary.openedAt > 0L) " ${walletBalanceText(summary)}" else ""
+    }
+
     private fun walletReset(now: Long): AgentResult {
+        walletCount = null
         expenses.resetCash(now)
-        return AgentResult("wallet_reset", "Billetera y compras de hoy reiniciadas.")
+        return AgentResult(
+            "wallet_reset",
+            "Billetera y compras de hoy reiniciadas. El historial de aperturas queda guardado.",
+        )
     }
 
     private fun reminderSet(arguments: Map<String, Any>, now: Long): AgentResult {
@@ -1512,6 +1814,9 @@ class AgentEngine(
 
     companion object {
         private val COUNT_KEEP_ACTIONS = setOf("count_start", "count_total", "count_add")
+        private val WALLET_FLOW_ACTIONS = setOf(
+            "wallet_count", "wallet_add", "wallet_recount", "wallet_history",
+        )
         private val CLEAR_ALL_WORDS = setOf(
             "todo",
             "todos",

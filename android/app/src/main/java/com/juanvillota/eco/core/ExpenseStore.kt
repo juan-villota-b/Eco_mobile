@@ -23,13 +23,26 @@ data class CashSummary(
     val openedAt: Long,
 )
 
+/** One movement that changed the cash kept in the wallet. */
+data class WalletMovement(
+    val id: Int,
+    val at: Long,
+    val kind: String,
+    val amount: Long,
+    val balanceAfter: Long,
+    val source: String,
+    val bills: Map<Int, Int> = emptyMap(),
+)
+
 /** Persistent expense log used by the deterministic agent. */
 class ExpenseStore(path: File?) {
     constructor(context: Context) : this(File(context.filesDir, "eco/expenses.json"))
 
     private val lock = Any()
     private val items = ArrayList<Expense>()
+    private val walletMovements = ArrayList<WalletMovement>()
     private var nextId = 1
+    private var nextWalletId = 1
     private var openingCash = 0L
     private var openingAt = 0L
     private val path: File? = path
@@ -73,22 +86,62 @@ class ExpenseStore(path: File?) {
     fun total(): Long = synchronized(lock) { items.sumOf { it.amount } }
 
     /** Opens the day with the cash the person has in their pocket. */
-    fun openCash(cash: Long, now: Long = System.currentTimeMillis()): CashSummary =
-        synchronized(lock) {
-            openingCash = cash.coerceAtLeast(0L)
-            openingAt = now
-            save()
-            summaryLocked(now)
+    fun openCash(
+        cash: Long,
+        now: Long = System.currentTimeMillis(),
+        source: String = SOURCE_MANUAL,
+        bills: Map<Int, Int> = emptyMap(),
+    ): CashSummary = synchronized(lock) {
+        val previous = openingCash
+        openingCash = cash.coerceAtLeast(0L)
+        openingAt = now
+        if (openingCash > 0L) {
+            recordMovement("open", openingCash - previous, source, bills, now)
         }
+        save()
+        summaryLocked(now)
+    }
+
+    /** Adds cash to the wallet, opening it first when needed. */
+    fun addCash(
+        amount: Long,
+        now: Long = System.currentTimeMillis(),
+        source: String = SOURCE_MANUAL,
+        bills: Map<Int, Int> = emptyMap(),
+    ): CashSummary = synchronized(lock) {
+        val value = amount.coerceAtLeast(0L)
+        if (value == 0L) return@synchronized summaryLocked(now)
+        val openedToday = openingAt > 0L && sameDay(openingAt, now)
+        if (openedToday) {
+            openingCash += value
+            recordMovement("add", value, source, bills, now)
+        } else {
+            openingCash = value
+            openingAt = now
+            recordMovement("open", value, source, bills, now)
+        }
+        save()
+        summaryLocked(now)
+    }
 
     fun cashSummary(now: Long = System.currentTimeMillis()): CashSummary = synchronized(lock) {
         summaryLocked(now)
     }
 
+    /** Recent wallet openings, additions and resets, oldest first. */
+    fun walletHistory(limit: Int = 20): List<WalletMovement> = synchronized(lock) {
+        if (limit <= 0) emptyList() else walletMovements.takeLast(limit)
+    }
+
     fun resetCash(now: Long = System.currentTimeMillis()): CashSummary = synchronized(lock) {
+        val previous = openingCash
+        val wasOpen = openingAt > 0L
         openingCash = 0L
         openingAt = 0L
         items.removeAll { sameDay(it.at, now) }
+        if (wasOpen) {
+            recordMovement("reset", -previous, SOURCE_MANUAL, emptyMap(), now)
+        }
         save()
         summaryLocked(now)
     }
@@ -115,28 +168,80 @@ class ExpenseStore(path: File?) {
     fun clear(): Int = synchronized(lock) {
         val count = items.size
         items.clear()
+        walletMovements.clear()
         save()
         count
+    }
+
+    private fun recordMovement(
+        kind: String,
+        amount: Long,
+        source: String,
+        bills: Map<Int, Int>,
+        now: Long,
+    ) {
+        val cleanBills = bills
+            .filterValues { it > 0 }
+            .toSortedMap(compareByDescending { it })
+        walletMovements += WalletMovement(
+            id = nextWalletId++,
+            at = now,
+            kind = kind,
+            amount = amount,
+            balanceAfter = openingCash,
+            source = source,
+            bills = cleanBills,
+        )
+        if (walletMovements.size > MAX_WALLET_MOVEMENTS) {
+            val trimmed = walletMovements.takeLast(MAX_WALLET_MOVEMENTS)
+            walletMovements.clear()
+            walletMovements.addAll(trimmed)
+        }
     }
 
     private fun load() {
         val payload = JsonSupport.parseObject(JsonSupport.readText(path)) ?: return
         openingCash = payload.long("opening_cash") ?: 0L
         openingAt = payload.long("opening_at") ?: 0L
-        val raw = payload.array("expenses") ?: return
-        val loaded = ArrayList<Expense>()
-        for (element in raw) {
-            val item = element as? JsonObject ?: continue
-            val id = item.int("id") ?: continue
-            val amount = item.long("amount") ?: continue
-            val concept = item.string("concept")?.trim().orEmpty()
-            val at = item.long("at") ?: 0L
-            if (id <= 0 || concept.isEmpty()) continue
-            loaded += Expense(id, amount, concept.take(120), at)
+        val raw = payload.array("expenses")
+        if (raw != null) {
+            val loaded = ArrayList<Expense>()
+            for (element in raw) {
+                val item = element as? JsonObject ?: continue
+                val id = item.int("id") ?: continue
+                val amount = item.long("amount") ?: continue
+                val concept = item.string("concept")?.trim().orEmpty()
+                val at = item.long("at") ?: 0L
+                if (id <= 0 || concept.isEmpty()) continue
+                loaded += Expense(id, amount, concept.take(120), at)
+            }
+            items.clear()
+            items.addAll(loaded.sortedBy { it.id })
+            nextId = (items.maxOfOrNull { it.id } ?: 0) + 1
         }
-        items.clear()
-        items.addAll(loaded.sortedBy { it.id })
-        nextId = (items.maxOfOrNull { it.id } ?: 0) + 1
+        val rawMovements = payload.array("wallet_movements")
+        if (rawMovements != null) {
+            val loaded = ArrayList<WalletMovement>()
+            for (element in rawMovements) {
+                val item = element as? JsonObject ?: continue
+                val id = item.int("id") ?: continue
+                val at = item.long("at") ?: continue
+                val kind = item.string("kind") ?: "open"
+                val amount = item.long("amount") ?: 0L
+                val balance = item.long("balance_after") ?: 0L
+                val source = item.string("source") ?: SOURCE_MANUAL
+                val bills = LinkedHashMap<Int, Int>()
+                item.obj("bills")?.forEach { (key, value) ->
+                    val denomination = key.toIntOrNull() ?: return@forEach
+                    val count = JsonSupport.toAny(value)?.toString()?.toIntOrNull() ?: 0
+                    if (denomination > 0 && count > 0) bills[denomination] = count
+                }
+                loaded += WalletMovement(id, at, kind, amount, balance, source, bills)
+            }
+            walletMovements.clear()
+            walletMovements.addAll(loaded.sortedBy { it.id })
+            nextWalletId = (walletMovements.maxOfOrNull { it.id } ?: 0) + 1
+        }
     }
 
     private fun save() {
@@ -152,11 +257,25 @@ class ExpenseStore(path: File?) {
                     "at" to it.at,
                 )
             },
+            "wallet_movements" to walletMovements.map {
+                JsonSupport.objOf(
+                    "id" to it.id,
+                    "at" to it.at,
+                    "kind" to it.kind,
+                    "amount" to it.amount,
+                    "balance_after" to it.balanceAfter,
+                    "source" to it.source,
+                    "bills" to it.bills,
+                )
+            },
         )
         JsonSupport.writeText(path, JsonSupport.encode(payload))
     }
 
     companion object {
         const val MAX_ITEMS: Int = 5_000
+        const val MAX_WALLET_MOVEMENTS: Int = 200
+        const val SOURCE_MANUAL: String = "manual"
+        const val SOURCE_COUNT: String = "count"
     }
 }

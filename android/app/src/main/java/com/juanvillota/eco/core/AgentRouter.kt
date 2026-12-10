@@ -29,6 +29,23 @@ internal object AgentRouter {
             """|que estabamos hablando|qué estábamos hablando|en que quedamos|en qué quedamos""" +
             """|memoria)\b""",
     )
+    private val walletHistoryPattern = Regex(
+        """\b(historial|movimientos?|aperturas?)\b[^.?!]*\b(billetera|caja|efectivo)\b""" +
+            """|\b(como|cuando|con cuanto)\b[^.?!]*\b(abri|abrir|empece|empezar|puse|meti|ingrese)\b""" +
+            """[^.?!]*\b(billetera|caja|efectivo)\b""" +
+            """|\b(con cuanto|cuanto)\b[^.?!]*\b(abri|empece|puse|meti)\b""" +
+            """|\bcuanto (conte|meti|puse|ingrese|agregue)\b""" +
+            """|\bque billetes (conte|contados|tenia)\b""" +
+            """|\b(ultima apertura|ultimo movimiento)\b""",
+    )
+    private val walletRecountPattern = Regex(
+        """\b(reintenta|reintentar|repite|repetir|vuelve a contar|otra vez|de nuevo)\b""" +
+            """[^.?!]*\b(conteo|contar|contado|billetes|billetera)\b""",
+    )
+    private val walletAddCue = Regex("""\b(agrega|agregar|anade|anadir|suma|sumar)\b""")
+    private val walletCountCue = Regex(
+        """\b(pon|poner|mete|meter|carga|cargar|echo|echar|contar|conteo|cuenta|billetes)\b""",
+    )
     private val countStartPattern = Regex(
         """\b(empieza|empezar|inicia|iniciar|activa|activar|modo|quiero|vamos a)\b""" +
             """[^.?!]*\b(contar|conteo)\b""" +
@@ -52,8 +69,9 @@ internal object AgentRouter {
             """\b(flash|linterna|luz)\b""",
     )
     private val walletOpenPattern = Regex(
-        """\b(empece|empezar|iniciar|abre|abrir|tengo|traigo|cargo)\b[^.?!]*""" +
-            """\b(dia|bolsillo|billetera|efectivo|caja)\b""",
+        """\b(empece|empezar|iniciar|abre|abrir|tengo|traigo|cargo|pon|poner|mete|meter""" +
+            """|agrega|agregar|anade|anadir|suma|sumar|echo|echar|carga|cargar)\b""" +
+            """[^.?!]*\b(dia|bolsillo|billetera|efectivo|caja)\b""",
     )
     private val walletSummaryPattern = Regex(
         """\b(cuanto (dinero )?(tenia|habia)|cuanto me queda|cuanta plata me queda""" +
@@ -134,7 +152,7 @@ internal object AgentRouter {
     )
     private val expenseAddPattern = Regex(
         """\b(gaste|gasto|anota|anotar|registra|registrar|compre|comprar""" +
-            """|pague|pagar|agrega|agregar|apunta|apuntar)\b""",
+            """|pague|pagar|agrega|agregar|apunta|apuntar|descuenta|descontar)\b""",
     )
 
     private val reminderTriggerPattern = Regex(
@@ -220,9 +238,15 @@ internal object AgentRouter {
 
     fun route(text: String, now: Long): AgentRoute? {
         val folded = TextSupport.foldLower(text)
+        if (walletRecountPattern.containsMatchIn(folded)) return AgentRoute("wallet_recount")
         if (repeatPattern.containsMatchIn(folded)) return AgentRoute("repeat_last")
         if (memoryPattern.containsMatchIn(folded)) return AgentRoute("memory")
-        if (countStartPattern.containsMatchIn(folded)) return AgentRoute("count_start")
+        if (walletHistoryPattern.containsMatchIn(folded)) {
+            return AgentRoute("wallet_history", mapOf("field" to walletHistoryField(folded)))
+        }
+        if (countStartPattern.containsMatchIn(folded)) {
+            return if ("billetera" in folded) AgentRoute("wallet_count") else AgentRoute("count_start")
+        }
         if (countAddPattern.containsMatchIn(folded)) return AgentRoute("count_add")
         if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
         if (torchOnPattern.containsMatchIn(folded)) return AgentRoute("torch_on")
@@ -242,16 +266,20 @@ internal object AgentRouter {
         if (walletResetPattern.containsMatchIn(folded)) return AgentRoute("wallet_reset")
         if (walletOpenPattern.containsMatchIn(folded)) {
             val amounts = SpanishNumbers.amounts(text, AMOUNT_MIN)
+            val addMode = walletAddCue.containsMatchIn(folded)
+            val countMode = walletCountCue.containsMatchIn(folded)
             if (amounts.isNotEmpty()) {
-                return AgentRoute("wallet_open", mapOf("cash" to amounts.first()))
+                val cash = amounts.first()
+                return when {
+                    addMode -> AgentRoute("wallet_add", mapOf("cash" to cash))
+                    countMode -> AgentRoute("wallet_count", mapOf("expected" to cash))
+                    else -> AgentRoute("wallet_open", mapOf("cash" to cash))
+                }
             }
-            if (Regex("""\b(conteo|contado|contados|billetes)\b""").containsMatchIn(folded)) {
+            if (Regex("""\b(conteo|contado|contados)\b""").containsMatchIn(folded)) {
                 return AgentRoute("wallet_open", mapOf("from_count" to true))
             }
-            return AgentRoute(
-                "none",
-                content = "Dime con cuánto efectivo empiezas. Por ejemplo: empecé el día con cien mil pesos.",
-            )
+            return AgentRoute("wallet_count")
         }
 
         if (expenseTotalEarlyPattern.containsMatchIn(folded)) return AgentRoute("expense_total")
@@ -444,6 +472,12 @@ internal object AgentRouter {
         if (countContinuePattern.containsMatchIn(folded)) return "continue"
         if (countStopIntentPattern.containsMatchIn(folded)) return "stop"
         return null
+    }
+
+    private fun walletHistoryField(folded: String): String = when {
+        Regex("""\b(conte|contados|billetes)\b""").containsMatchIn(folded) -> "last_count"
+        Regex("""\b(abri|abrir|apertura|empece)\b""").containsMatchIn(folded) -> "last_open"
+        else -> "history"
     }
 
     private fun reminderKind(text: String): String {

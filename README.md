@@ -16,7 +16,8 @@ determinístico.
 - **Memoria**: última pregunta, última respuesta, último gasto o resumen.
 - **Multi-orden**: ejecuta varias órdenes separadas por y/luego/después.
 - **Recordatorios**: AlarmManager, alarmas exactas y fallback inexacto.
-- **Billetera**: efectivo inicial, compras, gasto, saldo y lista de compras.
+- **Billetera**: abre contando billetes, confirma el conteo, permite reintentarlo,
+  guarda el historial de aperturas y descuenta cada compra del efectivo.
 - **Accesibilidad**: repetir la última respuesta, volumen y batería por voz.
 - **Online opcional**: clima (Open-Meteo) y noticias (Google News RSS). Las
   noticias dan un titular por defecto, aceptan "dos" o "tres" y no repiten los

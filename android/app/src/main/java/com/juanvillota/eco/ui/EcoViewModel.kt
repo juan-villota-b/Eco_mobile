@@ -532,6 +532,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     override fun onCountStop() {
+        if (container.agent.walletCountActive()) {
+            handleText("Termina de contar", source = "button")
+            return
+        }
         val update = container.ledger.stop()
         _state.update { it.copy(count = update.toUi(), cameraActive = false) }
         val answer = "Conteo terminado: ${update.count} billetes, total ${update.total} pesos."
@@ -870,6 +874,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 }
             }
             "count_stop" -> {
+                refreshCount()
+                _state.update { it.copy(cameraActive = false) }
+            }
+            "wallet_confirm" -> {
                 refreshCount()
                 _state.update { it.copy(cameraActive = false) }
             }
