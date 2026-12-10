@@ -61,6 +61,14 @@ internal object AgentRouter {
             """|acabe|acabar|cierra|cerrar)\b[^.?!]*\b(contar|conteo)\b""" +
             """|\bya\s+no\s+cuentes\b|\bya\s+termine\b""",
     )
+    private val cameraOnPattern = Regex(
+        """\b(activa|active|activar|prende|prenda|prender|enciende|encienda|encender""" +
+            """|abre|abra|abrir|inicia|inicie|iniciar)\b[^.?!]*\b(camara)\b""",
+    )
+    private val cameraOffPattern = Regex(
+        """\b(apaga|apague|apagar|desactiva|desactive|desactivar|deten|detenga|detener""" +
+            """|cierra|cierre|cerrar|para|pare|parar)\b[^.?!]*\b(camara)\b""",
+    )
     private val torchOnPattern = Regex(
         """\b(prende|prender|enciende|encender|activa|activar)\b[^.?!]*\b(flash|linterna)\b""",
     )
@@ -249,6 +257,8 @@ internal object AgentRouter {
         }
         if (countAddPattern.containsMatchIn(folded)) return AgentRoute("count_add")
         if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
+        if (cameraOnPattern.containsMatchIn(folded)) return AgentRoute("camera_start")
+        if (cameraOffPattern.containsMatchIn(folded)) return AgentRoute("camera_stop")
         if (torchOnPattern.containsMatchIn(folded)) return AgentRoute("torch_on")
         if (torchOffPattern.containsMatchIn(folded)) return AgentRoute("torch_off")
         if (handsFreeStartPattern.containsMatchIn(folded)) return AgentRoute("hands_free_start")

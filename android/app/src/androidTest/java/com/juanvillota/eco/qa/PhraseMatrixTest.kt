@@ -108,6 +108,8 @@ class PhraseMatrixTest {
         assertAction("system_status", h.say("estado del sistema"))
         assertAction("view_settings", h.say("abre los ajustes"))
         assertAction("view_advanced", h.say("abre la pantalla avanzada"))
+        assertAction("camera_start", h.say("Activa la cámara"))
+        assertAction("camera_stop", h.say("Apaga la cámara"))
         assertAction("help", h.say("ayuda"))
     }
 

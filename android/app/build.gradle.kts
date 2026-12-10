@@ -16,8 +16,8 @@ android {
         applicationId = "com.juanvillota.eco"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -128,6 +128,7 @@ dependencies {
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation(files("libs/sherpa-onnx.aar"))
+    implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")

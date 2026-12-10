@@ -4,7 +4,7 @@
 
 Cubre el asistente, el router determinístico, el catálogo de tools, los slots, los
 recordatorios, la billetera, el splitter de multi-orden, los números y el tiempo.
-Estado actual: **142 tests, 0 fallos, 0 errores**.
+Estado actual: **146 tests, 0 fallos, 0 errores**.
 
 ```bash
 cd android
@@ -23,7 +23,7 @@ android/app/build/test-results/testDebugUnitTest/
 `PhraseMatrixTest` usa el router real y ejecuta 5 grupos de frases sin UI:
 
 - críticas: hora, fecha, suma, porcentaje, vueltas, linterna, volumen, batería,
-  estado, ajustes, pantalla avanzada y ayuda;
+  cámara, estado, ajustes, pantalla avanzada y ayuda;
 - billetera y gastos: abrir, agregar, gastar, saldo, lista, historial y total;
 - conteo: iniciar, total y terminar;
 - memoria y multi-orden;

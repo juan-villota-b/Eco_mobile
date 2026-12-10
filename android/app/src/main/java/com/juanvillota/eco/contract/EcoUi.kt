@@ -54,6 +54,10 @@ data class SettingsUi(
     val lowPower: Boolean = false,
     val theme: String = "dark",
     val textScale: Float = 1.0f,
+    val asrModel: String = "moonshine",
+    val llmEnabled: Boolean = false,
+    val llmBaseUrl: String = "http://10.0.2.2:11434",
+    val llmModel: String = "eco-lfm2.5:latest",
 )
 
 data class MetricsUi(
@@ -186,6 +190,10 @@ interface EcoActions {
     fun onLowPowerToggle(enabled: Boolean)
     fun onThemeChange(theme: String)
     fun onTextScale(value: Float)
+    fun onAsrModelChange(model: String)
+    fun onLlmToggle(enabled: Boolean)
+    fun onLlmBaseUrlChange(url: String)
+    fun onLlmModelChange(model: String)
     fun onSelfTest()
     fun onExportDiagnostics()
     fun onClearReminders()

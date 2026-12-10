@@ -15,6 +15,10 @@ data class EcoSettings(
     val theme: String = "dark",
     val textScale: Float = 1.0f,
     val wakeWord: String = "Eco",
+    val asrModel: String = "moonshine",
+    val llmEnabled: Boolean = false,
+    val llmBaseUrl: String = "http://10.0.2.2:11434",
+    val llmModel: String = "eco-lfm2.5:latest",
 ) {
     val effectiveFps: Int get() = if (lowPower) 2 else cameraFps
 }
@@ -76,13 +80,20 @@ class SettingsStore(path: File?) {
         }
         val theme = candidate.theme.trim().lowercase()
         require(theme in THEMES) { "Tema inválido" }
+        require(candidate.asrModel in ASR_MODELS) { "Modelo de voz inválido" }
         require(candidate.textScale in TEXT_SCALES) { "Tamaño de texto inválido" }
+        val asrModel = candidate.asrModel.trim().lowercase()
+        val llmBaseUrl = candidate.llmBaseUrl.trim().trimEnd('/')
+        val llmModel = candidate.llmModel.trim().take(80)
         val wakeWord = TextSupport.collapse(candidate.wakeWord).take(40)
         return candidate.copy(
             confidenceThreshold = round3(threshold),
             candidateThreshold = round3(candidateThreshold),
             theme = theme,
             wakeWord = wakeWord.ifEmpty { EcoSettings().wakeWord },
+            asrModel = asrModel,
+            llmBaseUrl = llmBaseUrl,
+            llmModel = llmModel,
         )
     }
 
@@ -122,6 +133,16 @@ class SettingsStore(path: File?) {
             val clean = TextSupport.collapse(it).take(40)
             if (clean.isNotEmpty()) settings = settings.copy(wakeWord = clean)
         }
+        payload.string("asr_model")?.let {
+            if (it in ASR_MODELS) settings = settings.copy(asrModel = it)
+        }
+        payload.boolean("llm_enabled")?.let { settings = settings.copy(llmEnabled = it) }
+        payload.string("llm_base_url")?.let {
+            settings = settings.copy(llmBaseUrl = it.trim().trimEnd('/'))
+        }
+        payload.string("llm_model")?.let {
+            if (it.isNotBlank()) settings = settings.copy(llmModel = it.trim().take(80))
+        }
         return try {
             validate(settings, defaults)
         } catch (_: IllegalArgumentException) {
@@ -140,6 +161,10 @@ class SettingsStore(path: File?) {
             "theme" to settings.theme,
             "text_scale" to settings.textScale,
             "wake_word" to settings.wakeWord,
+            "asr_model" to settings.asrModel,
+            "llm_enabled" to settings.llmEnabled,
+            "llm_base_url" to settings.llmBaseUrl,
+            "llm_model" to settings.llmModel,
         )
         JsonSupport.writeText(path, JsonSupport.encode(payload, prettyPrint = true) + "\n")
     }
@@ -148,5 +173,6 @@ class SettingsStore(path: File?) {
         val FPS_VALUES: Set<Int> = setOf(2, 4, 6, 8)
         val THEMES: Set<String> = setOf("dark", "light", "auto")
         val TEXT_SCALES: Set<Float> = setOf(1.0f, 1.15f, 1.3f)
+        val ASR_MODELS: Set<String> = setOf("moonshine", "vosk")
     }
 }

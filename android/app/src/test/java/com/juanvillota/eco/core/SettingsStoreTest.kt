@@ -27,6 +27,7 @@ class SettingsStoreTest {
         assertEquals("dark", values.theme)
         assertEquals(1.0f, values.textScale, 0.0001f)
         assertEquals(4, store.effectiveFps())
+        assertEquals("moonshine", values.asrModel)
     }
 
     @Test
@@ -55,6 +56,9 @@ class SettingsStoreTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             store.update { it.copy(textScale = 1.2f) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            store.update { it.copy(asrModel = "whisper") }
         }
     }
 
@@ -87,12 +91,13 @@ class SettingsStoreTest {
     fun persistsAcrossInstances() {
         val path = File(dir(), "settings.json")
         val store = SettingsStore(path)
-        store.update { it.copy(lowPower = true, theme = "light", textScale = 1.3f, cameraFps = 8) }
+        store.update { it.copy(lowPower = true, theme = "light", textScale = 1.3f, cameraFps = 8, asrModel = "vosk") }
         val reloaded = SettingsStore(path)
         assertTrue(reloaded.snapshot().lowPower)
         assertEquals("light", reloaded.snapshot().theme)
         assertEquals(1.3f, reloaded.snapshot().textScale, 0.0001f)
         assertEquals(8, reloaded.snapshot().cameraFps)
+        assertEquals("vosk", reloaded.snapshot().asrModel)
     }
 
     @Test

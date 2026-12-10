@@ -178,6 +178,15 @@
     <string name="advanced_interface_voice_body">Leer en voz alta los cambios importantes.</string>
     <string name="advanced_low_power_title">Bajo consumo</string>
     <string name="advanced_low_power_body">Menos análisis de cámara para ahorrar batería.</string>
+    <string name="advanced_asr_title">Modelo de voz a texto</string>
+    <string name="advanced_asr_moonshine">Moonshine</string>
+    <string name="advanced_asr_vosk">Vosk</string>
+    <string name="advanced_asr_moonshine_body">Moonshine Base ES: mejor precisión, incluido en la app, sin descarga.</string>
+    <string name="advanced_asr_vosk_body">Vosk small: modelo anterior; la primera vez descarga ~40 MB.</string>
+    <string name="advanced_llm_title">Modo Eco con LLM</string>
+    <string name="advanced_llm_body">Si dices “Eco” y Ollama está disponible en la red local, la conversación la responde el modelo. Las acciones críticas siguen siendo determinísticas.</string>
+    <string name="advanced_llm_url">Servidor Ollama</string>
+    <string name="advanced_llm_model">Modelo de Ollama</string>
     <string name="advanced_theme_title">Tema</string>
     <string name="advanced_theme_dark">Oscuro</string>
     <string name="advanced_theme_light">Claro</string>
@@ -216,7 +225,7 @@
     <string name="advanced_tools_collapse">Ocultar detalles</string>
     <string name="model_detector">Detector de billetes</string>
     <string name="model_classifier">Clasificador de billetes</string>
-    <string name="model_asr">Voz a texto (Moonshine ES)</string>
+    <string name="model_asr">Voz a texto</string>
     <string name="model_ready">Listo</string>
     <string name="model_missing">Falta</string>
     <string name="model_size_mb">%1$s MB</string>
@@ -246,6 +255,6 @@
     <string name="advanced_about_title">Acerca de</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_privacy">Eco no envía imágenes ni audio. Solo clima y noticias consultan internet con la ciudad o el tema; el resto es local.</string>
-    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Moonshine ES y un router de intenciones local elige la herramienta. El dinero, la hora y el conteo son determinísticos.</string>
-    <string name="about_models">Modelos: Moonshine ES, detector y clasificador de billetes; router de texto local.</string>
+    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Moonshine o Vosk y un router de intenciones local elige la herramienta. El dinero, la hora y el conteo son determinísticos.</string>
+    <string name="about_models">Modelos: Moonshine/Vosk, detector y clasificador de billetes; router de texto local.</string>
 </resources>

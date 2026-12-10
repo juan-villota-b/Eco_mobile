@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -219,6 +220,65 @@ private fun SettingsSection(
             body = stringResource(R.string.advanced_low_power_body),
             minHeight = EcoDimens.AdvancedTouchTarget,
         )
+
+        Text(
+            text = stringResource(R.string.advanced_asr_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EcoChoice(
+                label = stringResource(R.string.advanced_asr_moonshine),
+                selected = settings.asrModel == "moonshine",
+                onClick = { actions.onAsrModelChange("moonshine") },
+                modifier = Modifier.weight(1f),
+                contentDescription = stringResource(R.string.advanced_asr_moonshine_body),
+            )
+            EcoChoice(
+                label = stringResource(R.string.advanced_asr_vosk),
+                selected = settings.asrModel == "vosk",
+                onClick = { actions.onAsrModelChange("vosk") },
+                modifier = Modifier.weight(1f),
+                contentDescription = stringResource(R.string.advanced_asr_vosk_body),
+            )
+        }
+        Text(
+            text = if (settings.asrModel == "vosk") {
+                stringResource(R.string.advanced_asr_vosk_body)
+            } else {
+                stringResource(R.string.advanced_asr_moonshine_body)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        EcoToggleRow(
+            title = stringResource(R.string.advanced_llm_title),
+            checked = settings.llmEnabled,
+            onCheckedChange = { actions.onLlmToggle(!settings.llmEnabled) },
+            body = stringResource(R.string.advanced_llm_body),
+            minHeight = EcoDimens.AdvancedTouchTarget,
+        )
+        if (settings.llmEnabled) {
+            OutlinedTextField(
+                value = settings.llmBaseUrl,
+                onValueChange = actions::onLlmBaseUrlChange,
+                label = { Text(stringResource(R.string.advanced_llm_url)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = settings.llmModel,
+                onValueChange = actions::onLlmModelChange,
+                label = { Text(stringResource(R.string.advanced_llm_model)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         Text(
             text = stringResource(R.string.advanced_theme_title),

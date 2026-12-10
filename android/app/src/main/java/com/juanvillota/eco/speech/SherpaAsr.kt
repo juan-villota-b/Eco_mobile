@@ -81,11 +81,11 @@ private const val CLOSE_JOIN_TIMEOUT_MS = 1_000L
  * Capture reuses Eco's [AudioRecord] pipeline: 16 kHz mono PCM, a high-pass
  * filter and an adaptive noise gate. No audio leaves the phone.
  */
-class SherpaAsr(private val context: Context) {
+class SherpaAsr(private val context: Context) : AsrEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val state = MutableStateFlow(AsrState(status = AsrStatus.IDLE))
-    val asrState: StateFlow<AsrState> = state.asStateFlow()
+    override val asrState: StateFlow<AsrState> = state.asStateFlow()
 
     private val modelMutex = Mutex()
 
@@ -112,7 +112,7 @@ class SherpaAsr(private val context: Context) {
     private var lastDelivered = ""
 
     /** True once the recognizer and VAD are loaded. */
-    val ready: Boolean get() = recognizer != null && vad != null && !closed
+    override val ready: Boolean get() = recognizer != null && vad != null && !closed
 
     private class CaptureSession(
         val generation: Long,
@@ -168,7 +168,7 @@ class SherpaAsr(private val context: Context) {
      * Copies the packaged Moonshine model when needed and opens the recognizer
      * and Silero VAD. Safe to call repeatedly and from several coroutines.
      */
-    suspend fun ensureModel(): Boolean {
+    override suspend fun ensureModel(): Boolean {
         if (closed) return false
         if (ready) return true
         return modelMutex.withLock {
@@ -253,11 +253,11 @@ class SherpaAsr(private val context: Context) {
      * permission is missing, the model is still preparing, or another session
      * is already running; the state explains why.
      */
-    fun startListening(
+    override fun startListening(
         onPartial: (String) -> Unit,
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
-        holdToTalk: Boolean = false,
+        holdToTalk: Boolean,
     ): Boolean {
         if (closed) return false
 
@@ -341,7 +341,7 @@ class SherpaAsr(private val context: Context) {
      * Ends a push-to-talk capture and delivers the final utterance. Unlike
      * [stop] this must not discard the audio already captured.
      */
-    fun finish() {
+    override fun finish() {
         if (closed) return
         val session = synchronized(sessionLock) { capture } ?: return
         if (session.finishRequested) return
@@ -357,7 +357,7 @@ class SherpaAsr(private val context: Context) {
     }
 
     /** Stops the current session, if any, and releases the microphone. */
-    fun stop() {
+    override fun stop() {
         suppressCallbacks = true
         lastDelivered = ""
         val session = synchronized(sessionLock) { capture }
@@ -383,7 +383,7 @@ class SherpaAsr(private val context: Context) {
     }
 
     /** Stops recognition and frees the native model. */
-    fun shutdown() {
+    override fun shutdown() {
         closed = true
         stop()
         closeModel()

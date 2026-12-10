@@ -47,6 +47,10 @@ internal object PreviewEcoActions : EcoActions {
     override fun onLowPowerToggle(enabled: Boolean) = Unit
     override fun onThemeChange(theme: String) = Unit
     override fun onTextScale(value: Float) = Unit
+    override fun onAsrModelChange(model: String) = Unit
+    override fun onLlmToggle(enabled: Boolean) = Unit
+    override fun onLlmBaseUrlChange(url: String) = Unit
+    override fun onLlmModelChange(model: String) = Unit
     override fun onSelfTest() = Unit
     override fun onExportDiagnostics() = Unit
     override fun onClearReminders() = Unit

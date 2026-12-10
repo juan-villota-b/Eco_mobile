@@ -7,6 +7,7 @@ import com.juanvillota.eco.contract.Destination
 import com.juanvillota.eco.contract.VisionPort
 import com.juanvillota.eco.contract.VisionResult
 import com.juanvillota.eco.nlu.IntentRouter
+import com.juanvillota.eco.platform.OllamaChat
 import com.juanvillota.eco.platform.OnlineTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,6 +82,7 @@ class AgentEngine(
     private var pending: PendingIntent? = null
     private var walletCount: WalletCountFlow? = null
     private val deliveredNews = LinkedHashSet<String>()
+    private val ollama = OllamaChat()
 
     suspend fun handle(text: String, source: String = "text"): AgentResult {
         val started = System.nanoTime()
@@ -390,7 +392,7 @@ class AgentEngine(
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
         val decision = intentRouter?.route(text)
         val walletRoute = resolveRoute(text, now)
-        if (walletRoute != null && walletRoute.action in WALLET_FLOW_ACTIONS) {
+        if (walletRoute != null && walletRoute.action in DIRECT_ROUTE_ACTIONS) {
             traceTool = toolNameForAction(walletRoute.action)
             traceArguments = walletRoute.arguments.mapValues { it.value.toString() }
             traceInput = "texto: " + text + "\nargs: " + traceArguments
@@ -398,6 +400,11 @@ class AgentEngine(
             return execute(walletRoute, text, "router", now)
         }
         if (decision != null) {
+            if (shouldUseLlm(text) && walletRoute == null &&
+                (decision.chat || (decision.tool == null && decision.needsClarification))
+            ) {
+                return llmAnswer(text)
+            }
             if (decision.tool != null && !decision.needsClarification) {
                 val route = walletRoute
                 traceTool = decision.tool
@@ -461,7 +468,46 @@ class AgentEngine(
             traceRoute = route.action
             return execute(route, text, "router", now)
         }
+        if (shouldUseLlm(text)) return llmAnswer(text)
         return conversation(text)
+    }
+
+    private fun shouldUseLlm(text: String): Boolean {
+        val current = settings.snapshot()
+        if (!current.llmEnabled) return false
+        if (current.llmBaseUrl.isBlank() || current.llmModel.isBlank()) return false
+        return Regex("""\beco\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    }
+
+    private suspend fun llmAnswer(text: String): AgentResult {
+        val current = settings.snapshot()
+        val history = chats.list(limit = 1)
+            .firstOrNull()
+            ?.let { chat ->
+                chats.messages(chat.id)
+                    .takeLast(6)
+                    .map { it.role to it.content }
+            }
+            .orEmpty()
+        val messages = buildList {
+            add(
+                "system" to (
+                    "Eres Eco, un asistente local para una persona con baja visión. " +
+                        "Responde en español colombiano, en máximo dos frases, sin Markdown. " +
+                        "No inventes datos de dinero, hora, conteo ni recordatorios."
+                    ),
+            )
+            addAll(history)
+            add("user" to text)
+        }
+        val answer = ollama.chat(current.llmBaseUrl, current.llmModel, messages)
+            ?.trim()
+            .orEmpty()
+        return if (answer.isEmpty()) {
+            conversation(text)
+        } else {
+            AgentResult("chat", answer, meta = mapOf("tool" to "ollama"))
+        }
     }
 
     private fun memoryField(text: String): String {
@@ -627,6 +673,7 @@ class AgentEngine(
         action == "count_total" -> "count_total"
         action == "inspect_money" -> "inspect_money"
         action == "torch_on" || action == "torch_off" -> "torch"
+        action == "camera_start" || action == "camera_stop" -> "camera"
         action.startsWith("hands_free_") -> "hands_free"
         action.startsWith("view_") -> "open"
         action == "help" -> "help"
@@ -857,6 +904,7 @@ class AgentEngine(
             action.startsWith("count_") || action.startsWith("ledger_") -> "counter"
             action == "inspect_money" -> "vision"
             action.startsWith("torch_") -> "torch"
+            action == "camera_start" || action == "camera_stop" -> "camera"
             action == "system_status" -> "system_status"
             else -> null
         } ?: return this
@@ -952,6 +1000,8 @@ class AgentEngine(
             "wallet_confirm" -> walletConfirm(now)
             "wallet_summary" -> walletSummary(now)
             "wallet_reset" -> walletReset(now)
+            "camera_start" -> AgentResult("camera_start", "Enciendo la cámara.")
+            "camera_stop" -> AgentResult("camera_stop", "Apago la cámara.")
             "torch_on" -> AgentResult("torch_on", "Enciendo el flash.")
             "torch_off" -> AgentResult("torch_off", "Apago el flash.")
             "reminder_set" -> reminderSet(arguments, now)
@@ -1814,8 +1864,9 @@ class AgentEngine(
 
     companion object {
         private val COUNT_KEEP_ACTIONS = setOf("count_start", "count_total", "count_add")
-        private val WALLET_FLOW_ACTIONS = setOf(
+        private val DIRECT_ROUTE_ACTIONS = setOf(
             "wallet_count", "wallet_add", "wallet_recount", "wallet_history",
+            "camera_start", "camera_stop",
         )
         private val CLEAR_ALL_WORDS = setOf(
             "todo",

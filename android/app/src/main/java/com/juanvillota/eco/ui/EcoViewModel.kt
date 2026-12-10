@@ -162,6 +162,10 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                             lowPower = settings.lowPower,
                             theme = settings.theme,
                             textScale = settings.textScale,
+                            asrModel = settings.asrModel,
+                            llmEnabled = settings.llmEnabled,
+                            llmBaseUrl = settings.llmBaseUrl,
+                            llmModel = settings.llmModel,
                         )
                     )
                 }
@@ -630,6 +634,25 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     override fun onTextScale(value: Float) {
         if (value !in listOf(1.0f, 1.15f, 1.3f)) return
         container.settings.update { it.copy(textScale = value) }
+    }
+
+    override fun onAsrModelChange(model: String) {
+        if (model !in listOf("moonshine", "vosk")) return
+        container.settings.update { it.copy(asrModel = model) }
+    }
+
+    override fun onLlmToggle(enabled: Boolean) {
+        container.settings.update { it.copy(llmEnabled = enabled) }
+    }
+
+    override fun onLlmBaseUrlChange(url: String) {
+        if (url.isBlank()) return
+        runCatching { container.settings.update { it.copy(llmBaseUrl = url) } }
+    }
+
+    override fun onLlmModelChange(model: String) {
+        if (model.isBlank()) return
+        runCatching { container.settings.update { it.copy(llmModel = model) } }
     }
 
     override fun onSelfTest() {
@@ -1118,12 +1141,24 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                         ready = container.vision.ready,
                         path = "assets/vision/billetes_classifier.onnx",
                     ),
-                    asr = ModelFileUi(
-                        name = "moonshine-base-es",
-                        sizeBytes = dirSize(File(appContext.filesDir, "asr/moonshine-es")),
-                        ready = container.asr.ready,
-                        path = "files/asr/moonshine-es",
-                    ),
+                    asr = run {
+                        val model = container.settings.snapshot().asrModel
+                        if (model == "vosk") {
+                            ModelFileUi(
+                                name = "vosk-model-small-es-0.42",
+                                sizeBytes = dirSize(File(appContext.filesDir, "vosk")),
+                                ready = container.asr.ready,
+                                path = "files/vosk/vosk-model-small-es-0.42",
+                            )
+                        } else {
+                            ModelFileUi(
+                                name = "moonshine-base-es",
+                                sizeBytes = dirSize(File(appContext.filesDir, "asr/moonshine-es")),
+                                ready = container.asr.ready,
+                                path = "files/asr/moonshine-es",
+                            )
+                        }
+                    },
                 ),
             )
         }

@@ -536,4 +536,12 @@ class AgentEngineTest {
         assertEquals("wallet_summary", summary.action)
         assertTrue(summary.spoken.contains("veinticinco mil pesos"))
     }
+
+    @Test
+    fun controlsCameraByVoice() = runTest {
+        val h = harness()
+        assertEquals("camera_start", h.engine.handle("Activa la cámara").action)
+        assertEquals("camera_stop", h.engine.handle("Apaga la cámara").action)
+        assertEquals("camera_start", h.engine.handle("Prende la cámara").action)
+    }
 }

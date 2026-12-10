@@ -31,6 +31,6 @@
 ## No se hace por ahora
 
 - OCR.
-- LLM generativo en el teléfono.
+- LLM generativo local en el teléfono: solo el modo Ollama opcional por red; no decide acciones críticas.
 - Dependencia de Google Speech o de servicios en la nube para voz.
 - Entrenamiento o descarga del transformer.

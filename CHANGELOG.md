@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-10
+
+- Comandos de cámara por voz: “activa la cámara” y “apaga la cámara”.
+- Selector de voz a texto en Avanzado: Moonshine Base ES o Vosk small.
+- Vosk se descarga la primera vez que se selecciona; Moonshine sigue incluido.
+- Modo Eco con Ollama opcional: si dices “Eco”, la conversación puede responder un LLM local de la red.
+- Modelo de voz, router y acciones críticas siguen siendo determinísticos.
+
 ## 1.0.0 — 2026-12-10
 
 Primera versión instalable de Eco Android.

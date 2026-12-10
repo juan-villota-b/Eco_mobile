@@ -2,8 +2,9 @@
 
 ## Estado actual
 
-Eco usa **Moonshine Base ES v2** con **sherpa-onnx** en el teléfono. Vosk fue
-retirado de la app y del APK.
+Eco usa **Moonshine Base ES v2** con **sherpa-onnx** por defecto y permite
+seleccionar **Vosk small** desde Avanzado. Moonshine viene en el APK; Vosk se
+descarga la primera vez que se elige.
 
 | Dato | Valor |
 |---|---|
@@ -16,9 +17,19 @@ retirado de la app y del APK.
 | Puntuación/mayúsculas | Sí |
 | Licencia | Moonshine Community License, **no comercial** |
 
-El modelo se copia de `assets/asr/moonshine-es/` a
+El modelo Moonshine se copia de `assets/asr/moonshine-es/` a
 `filesDir/asr/moonshine-es/` la primera vez. El VAD se carga desde
-`assets/asr/silero_vad.onnx`.
+`assets/asr/silero_vad.onnx`. Vosk se descarga desde alphacephei.com a
+`files/vosk/`.
+
+## Selección
+
+`AsrManager` mantiene un solo motor activo. En Avanzado puedes elegir:
+
+- **Moonshine**: incluido, sin descarga, mejor precisión.
+- **Vosk**: modelo anterior, ~40 MB de descarga única; útil como respaldo.
+
+El cambio detiene la captura y carga el motor elegido sin reiniciar la app.
 
 ## Captura
 
@@ -69,7 +80,7 @@ El audio de prueba dura 5,33 s y se decodificó en unos 4,6 s en el Infinix con
 2 hilos. Es una frase larga; para órdenes de 2–4 s la latencia esperada es
 menor, pero falta medirla con la voz real del usuario.
 
-## Por qué Moonshine y no Vosk
+## Por qué Moonshine es el predeterminado
 
 En la misma muestra de 5,33 s:
 
@@ -78,7 +89,8 @@ En la misma muestra de 5,33 s:
 - **Moonshine Base ES v2**: la frase correcta con puntuación.
 
 Moonshine ocupa casi lo mismo que Vosk small (~63 MB vs ~57,5 MB extraídos),
-pero es un modelo de 2026 específico de español y con puntuación. La licencia no
+pero es un modelo de 2026 específico de español y con puntuación. Vosk queda
+como alternativa descargable. La licencia no
 comercial es el principal costo; para distribución comercial hay que cambiarlo.
 
 ## Alternativas evaluadas

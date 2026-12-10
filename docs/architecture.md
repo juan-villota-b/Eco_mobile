@@ -101,8 +101,9 @@ código determinístico; el router de texto solo elige la herramienta.
 | Elección de tool | `AgentRouter` y `IntentRouter` |
 | Charla general | respuesta local de `AgentEngine` |
 
-No hay LLM generativo en el camino de la app. El router es un clasificador
-lineal pequeño y las tools críticas no dependen de él.
+El modo Ollama es opcional y solo se usa para conversación cuando dices “Eco”.
+El router es un clasificador lineal pequeño y las tools críticas no dependen de
+él ni de la red.
 
 ## Estructura del repositorio
 
