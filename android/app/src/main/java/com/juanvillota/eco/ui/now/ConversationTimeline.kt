@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +82,8 @@ import com.juanvillota.eco.contract.EcoActions
 import com.juanvillota.eco.contract.EcoStatus
 import com.juanvillota.eco.contract.CountUi
 import com.juanvillota.eco.contract.MessageRole
+import com.juanvillota.eco.core.AgentToolCatalog
+import com.juanvillota.eco.core.ToolTrace
 import com.juanvillota.eco.contract.UiState
 import com.juanvillota.eco.contract.denominationToWords
 import com.juanvillota.eco.ui.EcoColors
@@ -205,6 +211,7 @@ internal fun ConversationTimeline(
                                 tagAnswer = index == answerIndex && !empty,
                                 announce = index == answerIndex && !state.settings.interfaceVoice,
                                 speaking = state.status == EcoStatus.SPEAKING,
+                                traces = state.toolTraces,
                             )
                             MessageRole.VISION -> VisionEntry(
                                 entry = entry,
@@ -463,10 +470,12 @@ private fun EcoEntry(
     tagAnswer: Boolean,
     announce: Boolean,
     speaking: Boolean,
+    traces: List<ToolTrace>,
 ) {
     val palette = EcoColors
     val annotated = ecoTextWithAmounts(entry.text)
     val ruleAlpha = if (speaking) 1f else 0.85f
+    var showToolInfo by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -489,6 +498,7 @@ private fun EcoEntry(
                     .clip(RoundedCornerShape(999.dp))
                     .background(palette.ink800.copy(alpha = 0.72f))
                     .border(1.dp, palette.hairline, RoundedCornerShape(999.dp))
+                    .clickable { showToolInfo = true }
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -504,6 +514,65 @@ private fun EcoEntry(
                     style = EcoType.monoSmall,
                     color = palette.paperMute,
                     maxLines = 1,
+                )
+            }
+            if (showToolInfo) {
+                val spec = AgentToolCatalog.byName(tool)
+                val trace = traces.firstOrNull { it.tool == tool }
+                AlertDialog(
+                    onDismissRequest = { showToolInfo = false },
+                    title = { Text(spec?.title ?: tool) },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 340.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = AgentToolCatalog.hint(tool).ifBlank {
+                                    "Esta tool no está en el catálogo actual."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.amber,
+                            )
+                            if (spec != null) {
+                                Text(
+                                    text = spec.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.paperMute,
+                                )
+                            }
+                            if (trace != null) {
+                                Text(
+                                    text = "Última llamada",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.paper,
+                                )
+                                Text(
+                                    text = "Entrada: " + trace.input,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.paperMute,
+                                )
+                                Text(
+                                    text = "Salida: " + trace.output,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.paperMute,
+                                )
+                            } else {
+                                Text(
+                                    text = "Aún no hay una llamada registrada.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.paperMute,
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showToolInfo = false }) {
+                            Text("Cerrar")
+                        }
+                    },
                 )
             }
         }
