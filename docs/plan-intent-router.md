@@ -15,7 +15,9 @@ Micrófono → Vosk small ES → texto
                                │
                      encoder multilingüe int8 (ONNX)
                                │  384 dimensiones
-                     cabeza lineal (26 tools + chat + unknown)
+                     cabeza softmax: score_t = W_t · x + b_t
+                               │
+                     argmax → tool candidata + probabilidad p
                                │
         ┌──────────────────────┼──────────────────────┐
    tool p ≥ τ            chat p ≥ τ             ambiguo / unknown
@@ -25,6 +27,28 @@ Micrófono → Vosk small ES → texto
         │                carga lazy)
  ToolExecutor → TTS          → TTS
 ```
+
+**Quién elige la tool:** la cabeza, no el encoder. El encoder solo convierte
+texto en un vector de 384 números; no sabe qué es una tool. La cabeza tiene un
+vector de pesos aprendido por cada tool y calcula:
+
+```text
+score_t = W_t · x + b_t          para cada t ∈ {26 tools, chat, unknown}
+p_t     = softmax(score)_t
+tool    = argmax(p_t)
+```
+
+Ejemplo real de una frase:
+
+| Frase | `wallet_summary` | `expense_total` | `count_total` | `chat` | Decisión |
+|---|---:|---:|---:|---:|---|
+| “¿cuánto me queda?” | 0.91 | 0.04 | 0.03 | 0.01 | `wallet_summary` |
+| “cuéntame un chiste” | 0.01 | 0.01 | 0.01 | 0.94 | `chat` → 350M |
+| “¿cuánto es esto?” | 0.22 | 0.19 | 0.18 | 0.11 | ambiguo → aclarar |
+
+La cabeza pesa ~50 KB (28 clases × 384 floats) y se entrena con ejemplos, no
+con reglas. Agregar una tool es agregar ejemplos y reentrenar la cabeza; el
+encoder queda congelado.
 
 Regla de diseño:
 
