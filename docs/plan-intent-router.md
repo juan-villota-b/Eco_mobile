@@ -1,126 +1,66 @@
-# Plan — Router de intenciones con tools (Eco Android)
+# Plan — Router de intenciones por texto (10 horas, sin entrenamiento)
 
-**Rama:** `feat/intent-router` (creada desde `main` en `46afa74`).
-**Estado:** propuesta para validar. `main` queda intacto; el experimento
-model-only quedó guardado en `model/class` (`953dbf1`).
-**Objetivo:** sacar al LLM del camino caliente. Un encoder pequeño decide qué
-tool usar; el LLM de 350M queda solo para charla general.
-
----
-
-## 1. Decisión de arquitectura
-
-```text
-Micrófono → Vosk small ES → texto
-                               │
-                     encoder multilingüe int8 (ONNX)
-                               │  384 dimensiones
-                     cabeza softmax: score_t = W_t · x + b_t
-                               │
-                     argmax → tool candidata + probabilidad p
-                               │
-        ┌──────────────────────┼──────────────────────┐
-   tool p ≥ τ            chat p ≥ τ             ambiguo / unknown
-        │                      │                      │
- SlotExtractor          LFM2.5-350M            pedir aclaración
- (determinístico)       (prompt corto,         (sin LLM)
-        │                carga lazy)
- ToolExecutor → TTS          → TTS
-```
-
-**Quién elige la tool:** la cabeza, no el encoder. El encoder solo convierte
-texto en un vector de 384 números; no sabe qué es una tool. La cabeza tiene un
-vector de pesos aprendido por cada tool y calcula:
-
-```text
-score_t = W_t · x + b_t          para cada t ∈ {26 tools, chat, unknown}
-p_t     = softmax(score)_t
-tool    = argmax(p_t)
-```
-
-Ejemplo real de una frase:
-
-| Frase | `wallet_summary` | `expense_total` | `count_total` | `chat` | Decisión |
-|---|---:|---:|---:|---:|---|
-| “¿cuánto me queda?” | 0.91 | 0.04 | 0.03 | 0.01 | `wallet_summary` |
-| “cuéntame un chiste” | 0.01 | 0.01 | 0.01 | 0.94 | `chat` → 350M |
-| “¿cuánto es esto?” | 0.22 | 0.19 | 0.18 | 0.11 | ambiguo → aclarar |
-
-La cabeza pesa ~50 KB (28 clases × 384 floats) y se entrena con ejemplos, no
-con reglas. Agregar una tool es agregar ejemplos y reentrenar la cabeza; el
-encoder queda congelado.
-
-Regla de diseño:
-
-- **El ML decide qué quiere el usuario.** No hay reglas de intención.
-- **El código decide cuánto y cuándo.** Montos, horas, minutos y saldos no
-  pasan por el LLM ni por el clasificador; los extrae un parser y los ejecuta
-  Kotlin.
-- **El LLM solo conversa.** Si el clasificador dice `chat`, se carga el 350M
-  con un prompt corto sin catálogo de tools. Si dice `tool`, el LLM no se toca.
-
-Esto no es “volver a lo determinístico”: el ruteo es un modelo entrenado. Lo
-determinístico es la ejecución de datos críticos, que es donde no se puede
-alucinar.
+**Rama:** `feat/intent-router`.
+**Fecha:** 2026-12-09.
+**Restricciones:** entrada solo texto (el ASR ya existe fuera de este router),
+sin entrenar ni fine-tunear modelos, entrega mañana, offline, Android/Kotlin.
 
 ---
 
-## 2. Modelos investigados
+## 1. Decisión
 
-Tamaños verificados contra los archivos reales de Hugging Face (no estimados).
+Usar un **clasificador de intenciones por prototipos TF-IDF** (Rocchio) con
+n-gramas de caracteres y palabras. No es un LLM, no es un transformer y **no
+hay entrenamiento**: los prototipos son promedios de vectores de ejemplos
+escritos a mano.
 
-| Modelo | Parámetros | Tamaño desplegable | Licencia | Papel |
-|---|---:|---:|---|---|
-| `paraphrase-multilingual-MiniLM-L12-v2` | 117.6M | **112.8 MB** int8 ONNX | Apache-2.0 | **Encoder recomendado** (384d, 50+ idiomas) |
-| `intfloat/multilingual-e5-small` | 117.6M | 112.8 MB int8 | MIT | Alternativa; requiere prefijo `query: ` |
-| `ibm-granite/granite-embedding-107m-multilingual` | 107.0M | ~107 MB int8 | Apache-2.0 | Alternativa corporativa, 12 idiomas |
-| `jinaai/jina-embeddings-v2-base-es` | 160.9M | 154.3 MB int8 | Apache-2.0 | Español/inglés, 768d; más pesado |
-| `sentence-transformers/all-MiniLM-L6-v2` | 22M | ~23 MB int8 | Apache-2.0 | **No sirve**: solo inglés |
-| fastText supervisado | — | ~2–20 MB | MIT | Ultra liviano; menos generalización semántica |
-| Vosk `vosk-model-small-es-0.42` | — | **39 MB** | Apache-2.0 | ASR offline; WER 16.02 (CV test) |
-| Picovoice Rhino ES | — | 0.98 MB + contexto | Proprietaria / AccessKey | Audio→intención, gramática fija; **no recomendado** |
-| LFM2.5-350M-Instruct Q4_0 | 350M | **209.2 MB** | LFM Open License 1.0 | Solo chat de respaldo |
-| LFM2.5-1.2B-Instruct Q4_0 | 1.2B | 663.5 MB | LFM Open License 1.0 | **Retirado del camino caliente** |
+```text
+texto → normalización (tildes, sinónimos) → TF-IDF
+      → coseno contra 28 prototipos (26 tools + chat + unknown)
+      → softmax + umbral
+      → tool | chat | aclaración
+```
 
-### Corrección importante de tamaño
+- **26 tools** del catálogo actual + `chat` + `unknown`.
+- **10–15 ejemplos por tool**, escritos una vez (no se generan con LLM).
+- **~1 MB de assets**, inferencia **<5 ms**, sin descargar modelos.
+- Se ejecuta en Kotlin puro; no agrega ONNX, tokenizer ni dependencias nativas.
+- Si la confianza es baja o el margen entre las dos mejores tools es pequeño,
+  **pregunta** en vez de ejecutar. Esto protege dinero, horas y recordatorios.
+- El 350M queda **solo para chat**, con un prompt corto y carga bajo demanda.
 
-`paraphrase-multilingual-MiniLM-L12-v2` **no pesa 50 MB en int8: pesa 113 MB**.
-La matriz de embeddings del tokenizer XLM-R (250k tokens × 384) domina el
-archivo. El `model_quantized.onnx` de Xenova y el `model_qint8_arm64.onnx`
-oficial pesan 112.6–112.9 MB. Los “50 MB” corresponden, a lo sumo, al cuerpo
-del transformer sin la matriz de vocabulario.
+Esto sigue siendo un modelo de ML: vectoriza el texto y elige la clase más
+cercana. No hay `if palabra == "hora"` decidiendo la tool. El diccionario de
+sinónimos solo normaliza variantes (“plata” → “dinero”), no decide.
 
-Si 113 MB es inaceptable, las opciones reales son:
+---
 
-1. fastText (2–20 MB) con más datos sintéticos.
-2. Podar el vocabulario a español y reentrenar (trabajo extra, no v1).
-3. Aceptar un encoder solo-inglés (no recomendado para español).
+## 2. Por qué no las otras opciones
 
-### Rhino vs Vosk + clasificador
+| Opción | Problema para 10 horas |
+|---|---|
+| MiniLM int8 + prototipos | 113 MB + tokenizer DJL + ONNX. En la prueba difícil sacó **21/26**, apenas 1 más que TF-IDF (22/26). No compensa el riesgo. |
+| MiniLM + cabeza entrenada | Requiere dataset y ajuste; el usuario pidió no entrenar. |
+| Model2Vec estático 256d (58 MB) | En la prueba de descripciones sacó **10/26**. Muy débil para estas tools. |
+| OVOS intent classifier (8.3 MB, preentrenado) | Acierta hora, fecha, alarma y recordatorios, pero no entiende billetera, billetes, conteo, gastos ni cámara/torch de Eco. Habría que mapear labels ajenos. |
+| Rhino Speech-to-Intent | Es audio→intención, no texto; gramática fija; AccessKey/licencia; cada tool nueva se reentrena en consola. |
+| mDeBERTa zero-shot NLI | ~340 MB y una pasada por cada una de las 28 etiquetas; segundos por comando. |
+| 350M con gramática | Ya está integrado, pero el prefill del catálogo es justo el cuello de botella que se quiere eliminar. Solo plan de emergencia. |
 
-| Criterio | Rhino | Vosk + clasificador |
-|---|---|---|
-| Entrada | Audio directo | Audio → texto → clasificador |
-| Modelo ES | 0.98 MB | Vosk 39 MB + encoder 113 MB |
-| Agregar una tool | Reentrenar contexto en Picovoice Console | Agregar ejemplos y reentrenar la cabeza (minutos) |
-| Texto escrito | No | Sí |
-| Transcripción | No | Sí (charla, logs, accesibilidad) |
-| Chat general | No | Sí, con el 350M |
-| Licencia | AccessKey / licencia comercial; el free tier habría cerrado en jun-2026 | Apache-2.0 / MIT |
-| Generalización | Gramática cerrada | Semántica, aprende paráfrasis |
+### Evidencia de la prueba (PC, no teléfono)
 
-**Recomendación:** Vosk + encoder + cabeza lineal. Rhino es rápido y diminuto,
-pero es una gramática cerrada, no un clasificador semántico de texto, y mete
-una dependencia comercial en el camino crítico.
+| Enfoque | 26 comandos naturales | 26 paráfrasis difíciles | Tamaño | Latencia |
+|---|---:|---:|---:|---:|
+| TF-IDF + prototipos | **26/26** | **22/26** | ~1 MB | <1 ms |
+| MiniLM int8 + prototipos | 18/26 (descripciones) | 21/26 | 113 MB | 6 ms |
 
-### Prueba rápida ya hecha
+Las paráfrasis difíciles incluyen “me regalas la hora”, “cuánta plata se me
+fue hoy”, “necesito luz”, “llévame a configuración”. Los 4 errores de TF-IDF
+son casos ambiguos entre `expense_total`/`wallet_summary` y
+`count_start`/`count_total`; para eso está la aclaración.
 
-Se corrió el encoder int8 en el PC con 26 descripciones de tools y 26 frases de
-prueba, similitud coseno directa (sin cabeza entrenada): **18/26 top-1**. Los
-errores están en pares confundibles (`math`/`percent`, `change`/`wallet`,
-`reminder`/`reminder_clock`, `chat`). Latencia: **6 ms por frase** en un
-i5-13420H. Conclusión: la descripción sola no alcanza; hace falta la cabeza
-entrenada con ejemplos. Eso confirma el plan, no lo invalida.
+La muestra es pequeña y no es un benchmark formal, pero alcanza para decidir:
+**el costo/beneficio de MiniLM no justifica el riesgo con 10 horas.**
 
 ---
 
@@ -130,18 +70,20 @@ Paquete nuevo `com.juanvillota.eco.nlu`:
 
 | Archivo | Responsabilidad |
 |---|---|
-| `TextEncoder.kt` | ONNX Runtime + tokenizer DJL; mean pooling + L2 norm; 384d |
-| `IntentClassifier.kt` | Cabeza lineal (`W·x+b`), softmax, temperatura y umbrales |
-| `IntentRouter.kt` | `route(text): IntentDecision`; tool / chat / unknown |
-| `SlotExtractor.kt` | Montos, horas, minutos, pantallas, on/off; reutiliza `SpanishNumbers` y `SpanishTime` |
-| `IntentAssets.kt` | Descarga/verificación SHA-256 del encoder y la cabeza |
+| `TextNormalizer.kt` | minúsculas, sin tildes, signos, sinónimos básicos |
+| `TfidfVectorizer.kt` | n-gramas char 3–5 + word 1–2, IDF, vector disperso |
+| `CentroidClassifier.kt` | coseno contra prototipos, softmax, umbral y margen |
+| `IntentRouter.kt` | `route(text): IntentDecision` (tool / chat / unknown) |
+| `SlotExtractor.kt` | montos, horas, minutos, on/off, pantalla; reutiliza `SpanishNumbers` y `SpanishTime` |
+| `IntentAssets.kt` | lee `intent_model.json` de assets (vocabulario, IDF, prototipos, umbrales) |
 
-Contratos:
+Contrato:
 
 ```kotlin
 data class IntentDecision(
     val tool: String?,          // null = chat o unknown
     val confidence: Float,
+    val margin: Float,
     val scores: Map<String, Float>,
     val slots: Map<String, Any>,
     val needsClarification: Boolean,
@@ -150,84 +92,74 @@ data class IntentDecision(
 
 Cambios en lo existente:
 
-- `AgentEngine`: reemplaza `agenticAttempt()` por `router.route()`. Ejecuta la
-  tool con `SlotExtractor`; solo llama `llm.chat()` cuando la decisión es
-  `chat`. `deterministicDispatch()` queda como respaldo para tests y para el
-  caso “encoder no instalado”.
-- `LlmManager`: `PROMPT_ECO` pierde el catálogo de tools; queda un prompt corto
-  de conversación. Carga lazy y descarga el modelo tras N minutos sin uso.
-- `AppContainer`: construye `IntentRouter`, lo inicializa en segundo plano y
-  expone su estado.
-- `Avanzado`: muestra top-3 de intenciones, confianza, latencia y si el LLM
-  está cargado. Sirve para depurar el dataset y para la evidencia.
+- `AgentEngine.dispatch`: reemplaza la llamada al LLM por `router.route(text)`.
+  Si hay tool, ejecuta `executeTool(tool, slots, text, now)` (la lógica
+  determinística ya existe). Si es `chat`, llama `conversation(text)`.
+  Si es ambiguo, pide aclaración.
+- `LlmManager`: `PROMPT_ECO` pierde el catálogo de tools; queda un prompt
+  corto de conversación. El 350M se carga solo cuando hay chat.
+- `AppContainer`: construye `IntentRouter` y lo inicializa en segundo plano.
+- `Avanzado`: muestra top-3, confianza, margen y latencia.
 
-Dependencias nuevas:
-
-```kotlin
-implementation("ai.djl.huggingface:tokenizers:0.33.0")
-implementation("ai.djl.android:tokenizer-native:0.33.0")
-```
-
-ONNX Runtime Android ya está en el proyecto. No se agrega otro runtime.
+No se agregan dependencias de modelos. Se reutiliza el motor de rutas y los
+parsers que ya existen en `AgentEngine`.
 
 ---
 
-## 4. Dataset y entrenamiento (offline, en el PC)
+## 4. Construcción de prototipos (sin entrenamiento)
 
-1. **Etiquetas:** 26 tools del `AgentToolCatalog` + `chat` + `unknown`.
-2. **Datos:** 60–100 frases por tool, español colombiano, mezclando:
-   - estilo voz (“hágame el favor y me dice la hora”),
-   - estilo texto (“hora”, “gasté 12k”, “alarma 6:30”),
-   - muletillas y errores de ASR,
-   - negativos difíciles (“¿cómo funciona el conteo?” → chat, no `count_start`).
-3. **Aumento con ASR real:** generar audio con TTS, transcribirlo con Vosk y
-   usar las transcripciones como ejemplos. Así el clasificador aprende los
-   errores que realmente comete el ASR.
-4. **Split:** 70/15/15 por familia de plantilla, no por frase, para evitar fuga.
-5. **Modelo:** encoder congelado + regresión logística (o MLP 384→128→28) con
-   `class_weight`. Comparar contra prototipos coseno.
-6. **Calibración:** temperatura y umbrales por clase; los críticos
-   (dinero, recordatorios, billetera) exigen más confianza.
-7. **Export:** `intent_head.json` (W, b, labels, temperatura, umbrales) +
-   `model_qint8_arm64.onnx` + `tokenizer.json`.
+Script de PC `tools/intent/build_prototypes.py`:
 
-La cabeza pesa ~50 KB. Agregar una tool nueva es agregar ejemplos y reentrenar
-la cabeza; no se toca el encoder ni se reentrena un LLM.
+1. Lee `tools/intent/examples.yaml` con 10–15 frases por tool.
+2. Normaliza y vectoriza con TF-IDF (char 3–5 + word 1–2).
+3. Calcula el **promedio** de los vectores de cada clase (Rocchio).
+4. Exporta `intent_model.json` con vocabulario, IDF, prototipos y umbrales.
+5. Evalúa contra un set aparte y reporta matriz de confusión.
+
+No hay descenso de gradiente, ni epochs, ni GPU. Es contar y promediar.
+
+Frases mínimas por tool (ejemplos):
+
+- `time_now`: “qué hora es”, “me dice la hora”, “hora actual”.
+- `expense_add`: “gasté 10 mil en el bus”, “anota una compra”, “pagué 12 mil”.
+- `wallet_summary`: “cuánto me queda”, “saldo de la billetera”, “cuánta plata tengo”.
+- `inspect_money`: “qué billete es este”, “¿este billete es de veinte?”.
+- `help`: “qué puedes hacer”, “ayuda”, “para qué sirves”.
+
+Sinónimos que se normalizan antes de vectorizar: plata/efectivo → dinero;
+linterna/luz → flash; vueltas/sobra → cambio; prende/alumbra → enciende;
+apaga/quita → desactiva; recuérdame/avísame → recordatorio.
 
 ---
 
-## 5. Fases (≈5 días)
+## 5. Horario de 10 horas
 
-| Fase | Día | Entregable | Aceptación |
-|---|---:|---|---|
-| 0. Rama y línea base | 0.5 | `feat/intent-router`, métricas actuales | build verde; main intacto |
-| 1. Dataset + modelo offline | 1.5 | dataset, cabeza, matriz de confusión | top-1 ≥95%; críticos ≥98% |
-| 2. Router Android | 1.5 | `nlu/`, `AgentEngine` integrado | tool sin cargar LLM; latencia <150 ms en teléfono |
-| 3. Slots + fallback | 1.0 | parser, aclaraciones, multi-turno | 0 acciones erróneas de dinero/hora |
-| 4. QA + métricas | 0.5 | 50 comandos de voz, evidencia | ≥90% end-to-end; chat con 350M |
+| Bloque | Horas | Entregable |
+|---|---:|---|
+| 0. Etiquetas y ejemplos | 1.0 | `examples.yaml` con 10–15 frases/tool |
+| 1. Prototipos + evaluación | 1.0 | `intent_model.json`, matriz de confusión |
+| 2. `nlu/` en Kotlin | 1.5 | normalizador, TF-IDF, coseno, router |
+| 3. Integración con `AgentEngine` | 1.0 | texto → tool → ejecución existente |
+| 4. Slots + aclaraciones | 1.5 | montos, horas, on/off, pantalla; preguntas |
+| 5. Chat 350M | 1.0 | prompt corto, carga bajo demanda |
+| 6. Pruebas en emulador | 1.5 | 30–50 comandos de texto, ajustes |
+| 7. QA y APK | 1.0 | build, capturas, evidencia, commit |
+| 8. Colchón | 0.5 | imprevistos |
 
-Orden de trabajo:
-
-1. Validar el tokenizer DJL en Android con un “hola mundo” antes de entrenar.
-2. Congelar el contrato `IntentDecision` y el catálogo de labels.
-3. Entrenar y evaluar offline; no tocar Android hasta tener números.
-4. Integrar el router y medir con `adb logcat`/Perfetto.
-5. Recién al final, ajustar el prompt de chat del 350M y la carga lazy.
+Orden recomendado: primero el clasificador puro en Kotlin con pruebas JVM
+(sin Android), porque se puede validar en minutos. Después se integra.
 
 ---
 
 ## 6. Criterios de aceptación
 
-- **Offline:** top-1 ≥95% en test; recall de tools críticas ≥98%; `chat` +
-  `unknown` ≥90%; matriz de confusión revisada.
-- **End-to-end:** 50 comandos de voz reales; ≥90% acción correcta; 0 acciones
-  incorrectas de dinero, hora o recordatorios.
-- **Latencia:** router <150 ms en el Infinix; <400 ms en el emulador; primer
-  token de chat <1.5 s en el Infinix.
-- **Memoria:** router + Vosk <600 MB; el 350M solo se carga para chat y se
-  descarga por inactividad.
-- **APK:** sin 1.2B; 350M opcional; encoder descargado con SHA-256.
-- **Ética del proyecto:** sin OCR, sin nube, sin analítica.
+- 30 comandos de texto representativos: **≥90%** de acción correcta.
+- 0 acciones incorrectas de dinero, hora o recordatorios: si hay duda, pregunta.
+- Router **<10 ms** en el teléfono; sin cargar el LLM para tools.
+- APK compila e instala; sin modelos nuevos de 113 MB.
+- El chat general sigue funcionando con el 350M cuando está disponible; si no,
+  responde con un texto de respaldo.
+- `main` intacto; todo en `feat/intent-router`.
 
 ---
 
@@ -235,21 +167,18 @@ Orden de trabajo:
 
 | Riesgo | Mitigación |
 |---|---|
-| Tokenizer DJL no compila/empaqueta en Android | Prototipo el día 1; fallback a WordPiece puro o fastText |
-| Vosk confunde números (“seis/siete”, “mil/cien”) | Entrenar con transcripciones reales; confirmar montos críticos |
-| Dataset sintético poco natural | TTS→Vosk, grabaciones propias, revisión manual del 20% |
-| Softmax overconfidente | Calibración, umbrales por clase, clase `unknown`, aclaración |
-| 113 MB extra | Descarga en primer arranque; no va en el APK; sigue siendo 6× menos que 1.2B |
-| Agregar tools rompe el router | La cabeza se reentrena en minutos; encoder fijo |
-| El usuario pide algo que parece tool pero es charla | Negativos difíciles + umbral de chat + respuesta del 350M |
+| Sinónimo no visto (“se me fue la plata”) | diccionario de sinónimos + 10–15 ejemplos + aclaración |
+| Tools ambiguas (`expense_total`/`wallet_summary`) | umbral alto y pregunta “¿cuánto gastaste o cuánto te queda?” |
+| Texto muy corto (“hora”) | prototipos de una palabra + regla de margen |
+| El 350M no carga | chat con respuesta de respaldo; las tools no dependen de él |
+| Se acaba el tiempo | el router puro Kotlin ya funciona sin LLM; el chat es lo último |
 
 ---
 
-## 8. Lo que NO se hace en esta etapa
+## 8. Lo que NO se hace
 
-- No se usa Rhino como router principal.
+- No se entrena ni se fine-tunea ningún modelo.
+- No se descarga MiniLM ni se integra tokenizer.
+- No se usa Rhino.
 - No se usa el 1.2B en el camino caliente.
-- No se le pide al LLM extraer montos, horas ni argumentos críticos.
-- No se entrena un transformer desde cero ni se fine-tunea el encoder en v1.
-- No se elimina el respaldo determinístico: es la red de seguridad si el
-  encoder no está instalado.
+- No se le pide al LLM elegir tools ni extraer montos.
