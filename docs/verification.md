@@ -318,3 +318,78 @@ sideload: instala, abre y clasifica la muestra de 20.000 sin crash.
 
 El release se firma con `~/.android/debug.keystore` solo para sideload local;
 para distribución hay que configurar una clave de release propia.
+
+## Rediseño Intaglio de la pantalla Ahora (2026-12-09)
+
+La UI se reemplazó completa según `docs/design/eco-ui-redesign.md`: una sola
+placa con cabecera, banda de cámara con cajas y confianza, conversación tipo
+registro, sello de voz de 88 dp con presión sostenida y hojas secundarias.
+`AdvancedScreen` conserva su estructura y hereda la nueva paleta/tipografía.
+
+### Comandos y resultados
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest --console=plain
+# exit 0 — 113 tests, 0 failures, 0 errors
+./gradlew :app:assembleDebug --console=plain
+# exit 0
+./gradlew :app:lintDebug --console=plain
+# exit 0 — 0 errors (75 warnings de dependencias/atributos)
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+# exit 0 — Starting 15 tests ... Finished 15 tests, 0 failed, 0 skipped
+```
+
+### Verificación visual y de interacción
+
+- **Idle:** cabecera, banda apagada, estado vacío y dock caben en 411×914 dp
+  sin scroll raíz. El único nodo desplazable es la conversación.
+- **Cámara:** preview 168 dp + readout 48 dp, recortado al radio 14 de la
+  banda; cajas confirmadas 2 dp mint con chip `$ 20.000 + %`, candidatas al
+  45 %, guía 2:1, linterna y expansión 168↔288 dp.
+- **Push-to-talk:** mantener el sello captura; soltar finaliza. Un toque corto
+  engancha la escucha (`Escuchando. Toca el botón para terminar.`), el
+  segundo toque finaliza. Arrastrar 80 dp hacia arriba cancela. La tira del
+  dock muestra transcripción parcial + cronómetro y el chip de manos libres
+  se colapsa a glifo mientras escucha.
+- **Conversación:** el comando `cuanto es 50 mil mas 20 mil` produjo una
+  burbuja de persona a la derecha y `La suma es setenta mil pesos.` a la
+  izquierda con la regla ámbar; `answer_text` contiene la última respuesta.
+- **Colores/tipografía:** paleta `EcoPalette` sobre `#070907`, body 15–16 sp,
+  máximo 34 sp solo para montos; barras del sistema oscuras con iconos claros.
+- **Font scale 1.3:** sin recortes; el dock y la cabecera crecen y la
+  conversación absorbe el espacio. Se restauró a 1.0 al terminar.
+- **Capturas locales:** `qa-artifacts/ui-redesign/` (ignorado por git) con
+  `idle.png`, `camera.png`, `listening.png`, `conversation.png`, `tools.png`,
+  `composer.png`, `font13.png` y `gallery.html`.
+
+### Pruebas puras añadidas
+
+- `VisionOverlayTest`: mapeo FILL_CENTER de `NormBox` a la vista (3 casos).
+- `TimelineBuilderTest`: autocuración de transcript/answer, deduplicación,
+  dos billetes idénticos, borrador en escucha y spans de montos (5 casos).
+
+### Limitaciones de esta verificación
+
+- El emulador AOSP x86_64 no tiene un billete real frente a la cámara virtual:
+  las cajas se validaron con pruebas de mapeo y el resumen accesible, no con
+  una detección visual en vivo. La escena virtual de CameraX/SwiftShader
+  aparece con bloques de color en las capturas; el recorte y la posición sí
+  se verificaron (la cabecera y la conversación quedan intactas).
+- Los efectos `NoiseSuppressor`/`AcousticEchoCanceler` no están disponibles en
+  el emulador; el pipeline degrada sin fallar. La calidad del filtro con voz
+  real y la latencia de ASR quedan para el Infinix.
+- La cámara del emulador no representa la cámara del Infinix; la validación
+  final de encuadre, cajas sobre billetes y rendimiento sigue pendiente en el
+  teléfono.
+
+### APK de esta corrida
+
+| APK | Tamaño | SHA-256 |
+|---|---:|---|
+| `android/app/build/outputs/apk/debug/app-debug.apk` | 180.941.386 B | `b6a830fbb8b3aff7c2a7f63e371849ba92a9e04583b6b09f2f4b751225c87fe6` |
+| `android/app/build/outputs/apk/release/eco-release-signed.apk` | 163.264.843 B | `ae0a0df83356fc4cbf1b3bf8dc0307298d093d497566fb87d617adf0feac4b07` |
+
+El release se firma con `~/.android/debug.keystore` solo para sideload local;
+para distribución hay que configurar una clave de release propia.
