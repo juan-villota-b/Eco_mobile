@@ -52,6 +52,16 @@ object AgentToolCatalog {
             implementation = """AgentRoute("help") → HELP_TEXT""",
         ),
         ToolSpec(
+            name = "memory",
+            title = "Memoria",
+            description = "Recuerda la última pregunta, la última respuesta, el último gasto o resume la conversación.",
+            parameters = listOf(
+                ToolParameter("field", "last_user|last_answer|last_expense|summary", false, "Qué recordar."),
+            ),
+            query = """{"tool":"memory","args":{"field":"last_answer"}}""",
+            implementation = """ChatStore + ExpenseStore → respuesta corta""",
+        ),
+        ToolSpec(
             name = "open",
             title = "Navegación",
             description = "Abre una pantalla de Eco: inicio, avanzado, chats, métricas, ajustes o ayuda.",
@@ -60,6 +70,13 @@ object AgentToolCatalog {
             ),
             query = """{"tool":"open","args":{"screen":"settings"}}""",
             implementation = """AgentRoute("view_*") → Destination""",
+        ),
+        ToolSpec(
+            name = "multi",
+            title = "Varias órdenes",
+            description = "Ejecuta dos o más órdenes separadas por y, luego, después o también.",
+            query = """{"tool":"multi","args":{}}""",
+            implementation = """ClauseSplitter → una ejecución por cláusula""",
         ),
         ToolSpec(
             name = "repeat_last",
@@ -304,7 +321,10 @@ object AgentToolCatalog {
             id = "asistente",
             name = "Asistente general",
             whenToUse = "Hora, fecha, ayuda y navegación básica.",
-            tools = listOfNotNull(byName("time_now"), byName("help"), byName("open")),
+            tools = listOfNotNull(
+                byName("time_now"), byName("help"), byName("open"),
+                byName("memory"), byName("multi"),
+            ),
         ),
         SkillSpec(
             id = "accesibilidad",
@@ -379,6 +399,8 @@ object AgentToolCatalog {
         "time_now" -> "Hora, fecha o cuánto falta para una hora; no usa internet."
         "help" -> "Lista lo que Eco puede hacer y da ejemplos cortos."
         "open" -> "Navega a una pantalla de Eco; no enciende la cámara."
+        "memory" -> "Recuerda la última pregunta, respuesta, gasto o la conversación."
+        "multi" -> "Ejecuta varias órdenes en secuencia; no es una tool de datos."
         "repeat_last" -> "Repite la última respuesta sin volver a interpretar la orden."
         "volume_control" -> "Sube, baja, silencia o quita el silencio del audio."
         "battery_status" -> "Nivel de batería y si está cargando."

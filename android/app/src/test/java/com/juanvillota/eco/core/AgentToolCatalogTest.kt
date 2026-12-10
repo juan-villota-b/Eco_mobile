@@ -39,6 +39,8 @@ class AgentToolCatalogTest {
         assertTrue("weather" in names)
         assertTrue("news" in names)
         assertTrue("expense_list" in names)
+        assertTrue("memory" in names)
+        assertTrue("multi" in names)
         assertTrue("camera" !in names)
         assertTrue("camera_settings" !in names)
         assertTrue("respond" !in names)

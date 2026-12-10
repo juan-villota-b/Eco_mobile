@@ -78,44 +78,121 @@ class AgentEngine(
         val started = System.nanoTime()
         val clean = text.trim()
         val now = clock()
-        traceTool = null
-        traceInput = ""
-        traceConfidence = null
-        traceRoute = ""
-        traceArguments = emptyMap()
+        resetTrace()
+        val pendingResult = if (clean.isEmpty()) {
+            null
+        } else {
+            try {
+                resolvePending(clean, now)
+            } catch (_: Exception) {
+                null
+            }
+        }
         val result = try {
-            if (clean.isEmpty()) {
-                AgentResult(
+            when {
+                clean.isEmpty() -> AgentResult(
                     action = "none",
                     spoken = "No escuché una orden. Dime, por ejemplo: ¿qué hora es?",
                 )
-            } else {
-                resolvePending(clean, now) ?: dispatch(clean, source, now)
+                pendingResult != null -> finalizeTrace(pendingResult, now)
+                else -> {
+                    val clauses = ClauseSplitter.split(clean)
+                    if (clauses.size > 1) {
+                        val results = ArrayList<AgentResult>(clauses.size)
+                        for (clause in clauses) {
+                            val one = executeTurn(clause, source, now)
+                            results += one
+                            if (one.action == "clarify" || one.status == "error") break
+                        }
+                        combineMulti(results, clauses, now)
+                    } else {
+                        executeTurn(clean, source, now)
+                    }
+                }
             }
         } catch (_: Exception) {
             AgentResult.error(
                 "No pude completar esa orden. Intenta de nuevo con una frase corta.",
             )
         }
-        var finalResult = result.withToolName()
         val elapsed = (System.nanoTime() - started) / 1_000_000.0
-        val tool = traceTool
-        if (tool != null) {
-            finalResult = finalResult.copy(meta = finalResult.meta + ("tool" to tool))
-            ToolTraceStore.record(
-                ToolTrace(
-                    tool = tool,
-                    input = traceInput,
-                    output = finalResult.spoken,
-                    confidence = traceConfidence,
-                    route = traceRoute,
-                    arguments = traceArguments,
-                    at = now,
-                ),
+        record(result, clean, source, elapsed)
+        return result
+    }
+
+    private fun resetTrace() {
+        traceTool = null
+        traceInput = ""
+        traceConfidence = null
+        traceRoute = ""
+        traceArguments = emptyMap()
+    }
+
+    private suspend fun executeTurn(clean: String, source: String, now: Long): AgentResult {
+        resetTrace()
+        val result = try {
+            resolvePending(clean, now) ?: dispatch(clean, source, now)
+        } catch (_: Exception) {
+            AgentResult.error(
+                "No pude completar esa orden. Intenta de nuevo con una frase corta.",
             )
         }
-        record(finalResult, clean, source, elapsed)
+        return finalizeTrace(result, now)
+    }
+
+    private fun finalizeTrace(result: AgentResult, now: Long): AgentResult {
+        var finalResult = result.withToolName()
+        val tool = traceTool ?: return finalResult
+        finalResult = finalResult.copy(meta = finalResult.meta + ("tool" to tool))
+        ToolTraceStore.record(
+            ToolTrace(
+                tool = tool,
+                input = traceInput,
+                output = finalResult.spoken,
+                confidence = traceConfidence,
+                route = traceRoute,
+                arguments = traceArguments,
+                at = now,
+            ),
+        )
         return finalResult
+    }
+
+    private fun combineMulti(
+        results: List<AgentResult>,
+        clauses: List<String>,
+        now: Long,
+    ): AgentResult {
+        val spoken = results
+            .map { it.spoken }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ")
+            .ifBlank { "No pude completar las órdenes." }
+        val tools = results
+            .mapNotNull { it.meta["tool"] ?: it.action.takeIf { action -> action !in setOf("none", "chat", "clarify") } }
+            .distinct()
+        val meta = mapOf(
+            "tool" to "multi",
+            "tools" to tools.joinToString("+"),
+        )
+        ToolTraceStore.record(
+            ToolTrace(
+                tool = "multi",
+                input = clauses.joinToString(" | "),
+                output = spoken,
+                confidence = null,
+                route = "multi",
+                arguments = mapOf("tools" to tools.joinToString("+")),
+                at = now,
+            ),
+        )
+        return AgentResult(
+            action = "multi",
+            spoken = spoken,
+            status = if (results.any { it.status == "error" }) "error" else "ok",
+            meta = meta,
+        )
     }
 
     fun countSnapshot(): CountUpdate = ledger.snapshot()
@@ -236,6 +313,7 @@ class AgentEngine(
             }
             "city" -> text.trim().takeIf { it.length in 3..30 }?.let { mapOf("city" to it) }
             "screen" -> screenFromText(text)?.let { mapOf("screen" to it) }
+            "memory_field" -> mapOf("field" to memoryField(text))
             "action" -> volumeAction(text)?.let { mapOf("action" to it) }
             "on" -> onOff(emptyMap(), text)?.let { mapOf("on" to it) }
             else -> null
@@ -263,6 +341,7 @@ class AgentEngine(
         "weather" -> "city"
         "news" -> "news"
         "open" -> "screen"
+        "memory" -> "memory_field"
         "volume_control" -> "action"
         "torch", "hands_free" -> "on"
         else -> "confirm"
@@ -337,6 +416,63 @@ class AgentEngine(
         return conversation(text)
     }
 
+    private fun memoryField(text: String): String {
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "gast" in folded || "compra" in folded || "compr" in folded -> "last_expense"
+            "respuesta" in folded || "respondiste" in folded ||
+                "contestaste" in folded || "dijiste" in folded -> "last_answer"
+            "resumen" in folded || "hablamos" in folded || "quedamos" in folded ||
+                "conversacion" in folded -> "summary"
+            else -> "last_user"
+        }
+    }
+
+    private fun memoryAnswer(
+        arguments: Map<String, Any>,
+        text: String,
+        now: Long,
+    ): AgentResult {
+        val field = (arguments["field"] as? String) ?: memoryField(text)
+        val answer = when (field) {
+            "last_answer" -> {
+                val previous = chats.lastAssistant().trim()
+                if (previous.isEmpty()) {
+                    "Todavía no tengo una respuesta anterior para recordar."
+                } else {
+                    "Mi última respuesta fue: $previous"
+                }
+            }
+            "last_expense" -> {
+                val expense = expenses.today(now).lastOrNull()
+                if (expense == null) {
+                    "Hoy no has anotado ningún gasto."
+                } else {
+                    "El último gasto fue ${SpanishNumbers.amountToWords(expense.amount)} en ${expense.concept}."
+                }
+            }
+            "summary" -> {
+                val recent = chats.list(limit = 3)
+                if (recent.isEmpty()) {
+                    "Todavía no tenemos una conversación para resumir."
+                } else {
+                    "Esto es lo último que hablamos: " +
+                        recent.joinToString("; ") { it.title } + "."
+                }
+            }
+            else -> {
+                val chat = chats.list(limit = 1).firstOrNull()
+                val question = chat?.messages?.lastOrNull { it.role == "user" }?.content
+                if (question.isNullOrBlank()) {
+                    "Todavía no me has preguntado nada."
+                } else {
+                    "Lo último que me preguntaste fue: $question"
+                }
+            }
+        }
+        return AgentResult("memory", answer, meta = mapOf("field" to field))
+    }
+
     private fun detectedArguments(tool: String, text: String): Map<String, String> {
         val folded = TextSupport.foldLower(text)
         return when (tool) {
@@ -345,6 +481,7 @@ class AgentEngine(
             "volume_control" -> volumeAction(text)?.let { mapOf("accion" to it) } ?: emptyMap()
             "torch", "hands_free" -> onOff(emptyMap(), text)
                 ?.let { mapOf("on" to it.toString()) } ?: emptyMap()
+            "memory" -> mapOf("field" to memoryField(text))
             "open" -> when {
                 "avanzado" in folded || "avanzada" in folded -> mapOf("screen" to "advanced")
                 "chats" in folded || "historial" in folded -> mapOf("screen" to "chats")
@@ -385,6 +522,7 @@ class AgentEngine(
     private fun clarificationFor(tool: String?): String = when (tool) {
         "time_now" -> "¿Quieres la hora o la fecha?"
         "help" -> "¿Quieres que te diga qué puedo hacer?"
+        "memory" -> "¿Qué quieres recordar: la última pregunta, la última respuesta, el último gasto o un resumen?"
         "open" -> "¿A qué pantalla quieres ir?"
         "repeat_last" -> "¿Quieres que repita la última respuesta?"
         "volume_control" -> "¿Subo, bajo o silencio el volumen?"
@@ -438,6 +576,7 @@ class AgentEngine(
         action.startsWith("hands_free_") -> "hands_free"
         action.startsWith("view_") -> "open"
         action == "help" -> "help"
+        action == "memory" -> "memory"
         action == "repeat_last" -> "repeat_last"
         action == "system_status" -> "system_status"
         else -> action
@@ -472,6 +611,7 @@ class AgentEngine(
             "view_metrics", "view_settings", "view_help",
         )
         "help" -> setOf("help")
+        "memory" -> setOf("memory")
         "repeat_last" -> setOf("repeat_last")
         "battery_status", "volume_control", "weather", "news" -> emptySet()
         else -> emptySet()
@@ -565,6 +705,7 @@ class AgentEngine(
             "volume_control" -> return volumeControl(text)
             "weather" -> return weatherAnswer(text)
             "news" -> return newsAnswer(text)
+            "memory" -> return memoryAnswer(emptyMap(), text, now)
             else -> return null
         }
         val result = execute(route, text, "router", now)
@@ -690,6 +831,7 @@ class AgentEngine(
     ): AgentResult {
         val arguments = route.arguments
         return when (route.action) {
+            "memory" -> memoryAnswer(arguments, text, now)
             "repeat_last" -> repeatLast()
             "count_start" -> {
                 ledger.start()

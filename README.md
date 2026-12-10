@@ -11,8 +11,10 @@ determinístico.
 - **Billetes**: detector + clasificador ONNX, sin OCR, con cajas y confianza.
 - **Voz**: Vosk offline en español; captura push-to-talk solo mientras se
   mantiene presionado el botón.
-- **Router de texto**: TF-IDF + regresión logística, 29 tools + `chat` +
+- **Router de texto**: TF-IDF + regresión logística, 30 tools + `chat` +
   `unknown`; si duda, pregunta.
+- **Memoria**: última pregunta, última respuesta, último gasto o resumen.
+- **Multi-orden**: ejecuta varias órdenes separadas por y/luego/después.
 - **Recordatorios**: AlarmManager, alarmas exactas y fallback inexacto.
 - **Billetera**: efectivo inicial, compras, gasto, saldo y lista de compras.
 - **Accesibilidad**: repetir la última respuesta, volumen y batería por voz.
@@ -29,7 +31,7 @@ Herramientas del agente**:
 
 | Skill | Tools |
 |---|---|
-| Asistente general | `time_now`, `help`, `open` |
+| Asistente general | `time_now`, `help`, `open`, `memory`, `multi` |
 | Voz y accesibilidad | `repeat_last`, `volume_control` |
 | Teléfono | `battery_status`, `system_status` |
 | Clima y noticias | `weather`, `news` |

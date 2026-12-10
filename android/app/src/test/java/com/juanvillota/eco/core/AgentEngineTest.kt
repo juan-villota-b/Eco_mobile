@@ -411,4 +411,43 @@ class AgentEngineTest {
         assertEquals("calc_sum", sum.action)
         assertTrue(sum.spoken.contains("ciento cincuenta"))
     }
+
+    @Test
+    fun remembersTheLastAssistantAnswer() = runTest {
+        val h = harness()
+        h.engine.handle("¿Qué hora es?")
+        val result = h.engine.handle("¿Qué me dijiste?")
+        assertEquals("memory", result.action)
+        assertTrue(result.spoken.contains("diez"))
+    }
+
+    @Test
+    fun remembersTheLastExpense() = runTest {
+        val h = harness()
+        h.engine.handle("Gasté veinte mil en taxi")
+        val result = h.engine.handle("¿Cuál fue mi último gasto?")
+        assertEquals("memory", result.action)
+        assertTrue(result.spoken.contains("veinte mil"))
+        assertTrue(result.spoken.contains("taxi"))
+    }
+
+    @Test
+    fun executesConcatenatedOrdersInSequence() = runTest {
+        val h = harness()
+        val result = h.engine.handle("Dime la hora y anota cinco mil en taxi")
+        assertEquals("multi", result.action)
+        assertTrue(result.spoken.contains("diez"))
+        assertTrue(result.spoken.contains("cinco mil"))
+        assertTrue(h.expenses.today(h.now).any { it.amount == 5_000L })
+    }
+
+    @Test
+    fun summaryMentionsPreviousTurns() = runTest {
+        val h = harness()
+        h.engine.handle("¿Qué hora es?")
+        h.engine.handle("Gasté diez mil en pan")
+        val result = h.engine.handle("Resumen de la conversación")
+        assertEquals("memory", result.action)
+        assertTrue(result.spoken.contains("hablamos"))
+    }
 }

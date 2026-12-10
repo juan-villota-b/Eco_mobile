@@ -20,6 +20,15 @@ internal object AgentRouter {
         """\b(repet\w*|repit\w*|otra vez|de nuevo|que dijiste|como dijiste""" +
             """|no escuche|no te oi|dilo otra vez)\b""",
     )
+    private val memoryPattern = Regex(
+        """\b(ultima pregunta|última pregunta|ultimo mensaje|último mensaje""" +
+            """|que te pregunte|qué te pregunté|que me dijiste|qué me dijiste""" +
+            """|ultima respuesta|última respuesta|que me respondiste|qué me respondiste""" +
+            """|ultimo gasto|último gasto|ultima compra|última compra""" +
+            """|resumen de la conversacion|resumen de la conversación""" +
+            """|que estabamos hablando|qué estábamos hablando|en que quedamos|en qué quedamos""" +
+            """|memoria)\b""",
+    )
     private val countStartPattern = Regex(
         """\b(empieza|empezar|inicia|iniciar|activa|activar|modo|quiero|vamos a)\b""" +
             """[^.?!]*\b(contar|conteo)\b""" +
@@ -124,7 +133,8 @@ internal object AgentRouter {
             """|que compre|compras de hoy|que pague|detalle de gastos|que anote)\b""",
     )
     private val expenseAddPattern = Regex(
-        """\b(gaste|gasto|anota|anotar|registra|registrar|compre|comprar|pague|pagar)\b""",
+        """\b(gaste|gasto|anota|anotar|registra|registrar|compre|comprar""" +
+            """|pague|pagar|agrega|agregar|apunta|apuntar)\b""",
     )
 
     private val reminderTriggerPattern = Regex(
@@ -211,6 +221,7 @@ internal object AgentRouter {
     fun route(text: String, now: Long): AgentRoute? {
         val folded = TextSupport.foldLower(text)
         if (repeatPattern.containsMatchIn(folded)) return AgentRoute("repeat_last")
+        if (memoryPattern.containsMatchIn(folded)) return AgentRoute("memory")
         if (countStartPattern.containsMatchIn(folded)) return AgentRoute("count_start")
         if (countAddPattern.containsMatchIn(folded)) return AgentRoute("count_add")
         if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
