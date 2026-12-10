@@ -60,14 +60,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
         jniLibs {
-            // llama.cpp loads its CPU backend dynamically from nativeLibraryDir,
-            // so the native libraries must be extracted on install.
             useLegacyPackaging = true
         }
     }
 
     androidResources {
-        noCompress += listOf("onnx", "gguf")
+        noCompress += listOf("onnx")
     }
 
     testOptions {
@@ -76,7 +74,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":llama"))
 
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.compose.ui:ui")

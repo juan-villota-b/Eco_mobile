@@ -193,7 +193,6 @@
     <string name="metric_vision_value">%1$d ms · mediana %2$d ms</string>
     <string name="metric_asr">Voz a texto</string>
     <string name="metric_tts">Texto a voz</string>
-    <string name="metric_llm">Modelo de lenguaje</string>
     <string name="metric_ram">Memoria RAM</string>
     <string name="metric_ram_value">%1$s de %2$s MB</string>
     <string name="metric_battery">Batería</string>
@@ -218,26 +217,11 @@
     <string name="model_detector">Detector de billetes</string>
     <string name="model_classifier">Clasificador de billetes</string>
     <string name="model_vosk">Voz a texto (Vosk)</string>
-    <string name="model_llm">Modelo de lenguaje</string>
-    <string name="llm_mode_hint">350M es el perfil rápido; 1.2B es más capaz. Ambos usan el mismo prompt de tools.</string>
     <string name="model_ready">Listo</string>
     <string name="model_missing">Falta</string>
     <string name="model_size_mb">%1$s MB</string>
     <string name="model_size_kb">%1$s KB</string>
-    <string name="model_tokens_per_second">%1$s t/s</string>
     <string name="model_path">Ruta</string>
-    <string name="llm_status_not_installed">No instalado</string>
-    <string name="llm_status_loading">Cargando</string>
-    <string name="llm_status_ready">Listo</string>
-    <string name="llm_status_generating">Generando</string>
-    <string name="llm_status_unavailable">No disponible</string>
-    <string name="llm_status_error">Error</string>
-    <string name="llm_download">Descargar modelo</string>
-    <string name="llm_cancel_download">Cancelar</string>
-    <string name="llm_load">Cargar</string>
-    <string name="llm_unload">Liberar memoria</string>
-    <string name="llm_delete">Borrar</string>
-    <string name="llm_progress">Descargando: %1$d %%</string>
 
     <!-- Avanzado: recordatorios -->
     <string name="advanced_reminders_title">Recordatorios pendientes</string>
@@ -261,7 +245,7 @@
     <!-- Avanzado: acerca de -->
     <string name="advanced_about_title">Acerca de</string>
     <string name="about_version">Versión %1$s</string>
-    <string name="about_privacy">Todo el procesamiento ocurre en este teléfono. Eco no envía imágenes, audio ni texto a internet.</string>
-    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y las respuestas usan LFM2.5-1.2B local. El dinero, la hora y el conteo son determinísticos.</string>
-    <string name="about_models">Modelos: LFM2.5-1.2B, Vosk español, detector y clasificador de billetes.</string>
+    <string name="about_privacy">Eco no envía imágenes ni audio. Solo clima y noticias consultan internet con la ciudad o el tema; el resto es local.</string>
+    <string name="about_architecture">La cámara detecta y clasifica billetes con modelos ONNX. La voz se transcribe con Vosk y un router de intenciones local elige la herramienta. El dinero, la hora y el conteo son determinísticos.</string>
+    <string name="about_models">Modelos: Vosk español, detector y clasificador de billetes; router de texto local.</string>
 </resources>

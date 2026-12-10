@@ -15,7 +15,7 @@ enum class Destination {
  *
  * [spoken] is what the TTS must say; [display] is the large on-screen answer.
  * Critical actions (money, time, counting, reminders, change) are computed by
- * deterministic code and never by the LLM.
+ * deterministic code, never by a language model.
  */
 data class AgentResult(
     val action: String,

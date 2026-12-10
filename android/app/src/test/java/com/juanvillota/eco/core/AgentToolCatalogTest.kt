@@ -17,13 +17,16 @@ class AgentToolCatalogTest {
     }
 
     @Test
-    fun promptDescribesSkillsAndCriticalTools() {
-        val prompt = AgentToolCatalog.prompt()
-        assertTrue(prompt.contains("SKILL billetera"))
-        assertTrue(prompt.contains("wallet_open"))
-        assertTrue(prompt.contains("SKILL billetes"))
-        assertTrue(prompt.contains("inspect_money"))
-        assertTrue(prompt.contains("SKILL camara"))
-        assertTrue(prompt.contains("torch"))
+    fun catalogHasTheNewAccessibilityAndOnlineTools() {
+        val names = AgentToolCatalog.all.map { it.name }.toSet()
+        assertTrue("repeat_last" in names)
+        assertTrue("volume_control" in names)
+        assertTrue("battery_status" in names)
+        assertTrue("weather" in names)
+        assertTrue("news" in names)
+        assertTrue("expense_list" in names)
+        assertTrue("camera" !in names)
+        assertTrue("camera_settings" !in names)
+        assertTrue("respond" !in names)
     }
 }

@@ -10,9 +10,8 @@ internal data class AgentRoute(
 /**
  * Spanish command router for the deterministic agent.
  *
- * The router only recognizes clear, self-contained orders. Anything ambiguous
- * falls through to the conversational fallback, which asks the LLM when it is
- * ready and otherwise returns a useful deterministic hint.
+ * The router recognizes clear, self-contained orders and extracts their
+ * arguments. Anything ambiguous falls through to a local clarification.
  */
 internal object AgentRouter {
     private const val AMOUNT_MIN = 100L
@@ -35,16 +34,6 @@ internal object AgentRouter {
         """\b(termina|terminar|termine|termino|para|parar|deten|detener|salir|finaliza|finalizar""" +
             """|acabe|acabar|cierra|cerrar)\b[^.?!]*\b(contar|conteo)\b""" +
             """|\bya\s+no\s+cuentes\b|\bya\s+termine\b""",
-    )
-    private val cameraStartPattern = Regex(
-        """\b(abre|abrir|enciende|encender|prende|prender|inicia|iniciar)\b[^.?!]*\bcamara\b""",
-    )
-    private val cameraStopPattern = Regex(
-        """\b(apaga|apagar|deten|detener|cierra|cerrar|para|parar)\b[^.?!]*\bcamara\b""",
-    )
-    private val cameraSettingsPattern = Regex(
-        """\b(ajustes|configuracion|configurar|opciones)\b[^.?!]*\bcamara\b""" +
-            """|\bcamara\b[^.?!]*\b(ajustes|configuracion)\b""",
     )
     private val torchOnPattern = Regex(
         """\b(prende|prender|enciende|encender|activa|activar)\b[^.?!]*\b(flash|linterna)\b""",
@@ -228,9 +217,6 @@ internal object AgentRouter {
         if (countStartPattern.containsMatchIn(folded)) return AgentRoute("count_start")
         if (countAddPattern.containsMatchIn(folded)) return AgentRoute("count_add")
         if (countStopPattern.containsMatchIn(folded)) return AgentRoute("count_stop")
-        if (cameraStartPattern.containsMatchIn(folded)) return AgentRoute("camera_start")
-        if (cameraStopPattern.containsMatchIn(folded)) return AgentRoute("camera_stop")
-        if (cameraSettingsPattern.containsMatchIn(folded)) return AgentRoute("view_settings")
         if (torchOnPattern.containsMatchIn(folded)) return AgentRoute("torch_on")
         if (torchOffPattern.containsMatchIn(folded)) return AgentRoute("torch_off")
         if (handsFreeStartPattern.containsMatchIn(folded)) return AgentRoute("hands_free_start")

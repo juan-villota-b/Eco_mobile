@@ -1,0 +1,746 @@
+[
+  {
+    "label": "time_now",
+    "text": "qué hora es",
+    "source": "asr",
+    "base": "qué hora es"
+  },
+  {
+    "label": "help",
+    "text": "qué puedes hacer",
+    "source": "asr",
+    "base": "qué puedes hacer"
+  },
+  {
+    "label": "open",
+    "text": "abre los ajustes",
+    "source": "asr",
+    "base": "abre los ajustes"
+  },
+  {
+    "label": "repeat_last",
+    "text": "repite",
+    "source": "asr",
+    "base": "repite"
+  },
+  {
+    "label": "volume_control",
+    "text": "sube el volumen",
+    "source": "asr",
+    "base": "sube el volumen"
+  },
+  {
+    "label": "battery_status",
+    "text": "cuanta batería tengo",
+    "source": "asr",
+    "base": "cuánta batería tengo"
+  },
+  {
+    "label": "system_status",
+    "text": "cómo está el sistema",
+    "source": "asr",
+    "base": "cómo está el sistema"
+  },
+  {
+    "label": "weather",
+    "text": "cómo está el clima",
+    "source": "asr",
+    "base": "cómo está el clima"
+  },
+  {
+    "label": "news",
+    "text": "dime las noticias",
+    "source": "asr",
+    "base": "dime las noticias"
+  },
+  {
+    "label": "reminder",
+    "text": "recuerda me tomar agua en diez minutos",
+    "source": "asr",
+    "base": "recuérdame tomar agua en 10 minutos"
+  },
+  {
+    "label": "reminder_clock",
+    "text": "ponme una alarma a las seis",
+    "source": "asr",
+    "base": "ponme una alarma a las 6"
+  },
+  {
+    "label": "reminder_list",
+    "text": "que recordatorios tengo",
+    "source": "asr",
+    "base": "qué recordatorios tengo"
+  },
+  {
+    "label": "reminder_cancel",
+    "text": "cancela la alarma",
+    "source": "asr",
+    "base": "cancela la alarma"
+  },
+  {
+    "label": "torch",
+    "text": "prende la linterna",
+    "source": "asr",
+    "base": "prende la linterna"
+  },
+  {
+    "label": "hands_free",
+    "text": "activa manos libres",
+    "source": "asr",
+    "base": "activa manos libres"
+  },
+  {
+    "label": "inspect_money",
+    "text": "que billete es este",
+    "source": "asr",
+    "base": "qué billete es este"
+  },
+  {
+    "label": "count_start",
+    "text": "vamos a contar billetes",
+    "source": "asr",
+    "base": "vamos a contar billetes"
+  },
+  {
+    "label": "count_add",
+    "text": "agrega este billete",
+    "source": "asr",
+    "base": "agrega este billete"
+  },
+  {
+    "label": "count_stop",
+    "text": "termina el conteo",
+    "source": "asr",
+    "base": "termina el conteo"
+  },
+  {
+    "label": "count_total",
+    "text": "cuánto llevo contado",
+    "source": "asr",
+    "base": "cuánto llevo contado"
+  },
+  {
+    "label": "wallet_open",
+    "text": "abre la billetera",
+    "source": "asr",
+    "base": "abre la billetera"
+  },
+  {
+    "label": "expense_add",
+    "text": "de hasta diez mil en el bus",
+    "source": "asr",
+    "base": "gasté 10 mil en el bus"
+  },
+  {
+    "label": "expense_total",
+    "text": "cuánto he gastado",
+    "source": "asr",
+    "base": "cuánto he gastado"
+  },
+  {
+    "label": "expense_list",
+    "text": "que compré hoy",
+    "source": "asr",
+    "base": "qué compré hoy"
+  },
+  {
+    "label": "wallet_summary",
+    "text": "cuánto me queda",
+    "source": "asr",
+    "base": "cuánto me queda"
+  },
+  {
+    "label": "wallet_reset",
+    "text": "reinicia la billetera",
+    "source": "asr",
+    "base": "reinicia la billetera"
+  },
+  {
+    "label": "math",
+    "text": "cuánto es veinte mil por tres",
+    "source": "asr",
+    "base": "cuánto es 20 mil por 3"
+  },
+  {
+    "label": "percent",
+    "text": "el diez porciento de doscientos",
+    "source": "asr",
+    "base": "el 10 por ciento de 200"
+  },
+  {
+    "label": "change",
+    "text": "cuánto me devuelven",
+    "source": "asr",
+    "base": "cuánto me devuelven"
+  },
+  {
+    "label": "chat",
+    "text": "hola",
+    "source": "asr",
+    "base": "hola"
+  },
+  {
+    "label": "unknown",
+    "text": "prende el aire acondicionado",
+    "source": "asr",
+    "base": "prende el aire acondicionado"
+  },
+  {
+    "label": "time_now",
+    "text": "dime la hora",
+    "source": "asr",
+    "base": "dime la hora"
+  },
+  {
+    "label": "time_now",
+    "text": "me dice la hora",
+    "source": "asr",
+    "base": "me dice la hora"
+  },
+  {
+    "label": "time_now",
+    "text": "hora actual",
+    "source": "asr",
+    "base": "hora actual"
+  },
+  {
+    "label": "help",
+    "text": "ayuda",
+    "source": "asr",
+    "base": "ayuda"
+  },
+  {
+    "label": "help",
+    "text": "dame ejemplos",
+    "source": "asr",
+    "base": "dame ejemplos"
+  },
+  {
+    "label": "help",
+    "text": "para qué sirve sirves",
+    "source": "asr",
+    "base": "para qué sirves"
+  },
+  {
+    "label": "open",
+    "text": "abre avanzado",
+    "source": "asr",
+    "base": "abre avanzado"
+  },
+  {
+    "label": "open",
+    "text": "abre las métricas",
+    "source": "asr",
+    "base": "abre las métricas"
+  },
+  {
+    "label": "open",
+    "text": "abre los chat",
+    "source": "asr",
+    "base": "abre los chats"
+  },
+  {
+    "label": "repeat_last",
+    "text": "otra vez",
+    "source": "asr",
+    "base": "otra vez"
+  },
+  {
+    "label": "repeat_last",
+    "text": "que dijiste",
+    "source": "asr",
+    "base": "qué dijiste"
+  },
+  {
+    "label": "repeat_last",
+    "text": "repítelo",
+    "source": "asr",
+    "base": "repítelo"
+  },
+  {
+    "label": "volume_control",
+    "text": "baja el volumen",
+    "source": "asr",
+    "base": "baja el volumen"
+  },
+  {
+    "label": "volume_control",
+    "text": "silencia el teléfono",
+    "source": "asr",
+    "base": "silencia el teléfono"
+  },
+  {
+    "label": "volume_control",
+    "text": "quita el silencio",
+    "source": "asr",
+    "base": "quita el silencio"
+  },
+  {
+    "label": "battery_status",
+    "text": "cómo está la batería",
+    "source": "asr",
+    "base": "cómo está la batería"
+  },
+  {
+    "label": "battery_status",
+    "text": "esta cargando",
+    "source": "asr",
+    "base": "está cargando"
+  },
+  {
+    "label": "battery_status",
+    "text": "cuánto queda de batería",
+    "source": "asr",
+    "base": "cuánto queda de batería"
+  },
+  {
+    "label": "system_status",
+    "text": "estado del sistema",
+    "source": "asr",
+    "base": "estado del sistema"
+  },
+  {
+    "label": "system_status",
+    "text": "todo está listo",
+    "source": "asr",
+    "base": "todo está listo"
+  },
+  {
+    "label": "system_status",
+    "text": "cómo va todo",
+    "source": "asr",
+    "base": "cómo va todo"
+  },
+  {
+    "label": "weather",
+    "text": "va a llover",
+    "source": "asr",
+    "base": "va a llover"
+  },
+  {
+    "label": "weather",
+    "text": "que temperatura hace",
+    "source": "asr",
+    "base": "qué temperatura hace"
+  },
+  {
+    "label": "weather",
+    "text": "clima en bogotá",
+    "source": "asr",
+    "base": "clima en bogotá"
+  },
+  {
+    "label": "news",
+    "text": "qué pasó hoy",
+    "source": "asr",
+    "base": "qué pasó hoy"
+  },
+  {
+    "label": "news",
+    "text": "últimas noticias",
+    "source": "asr",
+    "base": "últimas noticias"
+  },
+  {
+    "label": "news",
+    "text": "noticias de colombia",
+    "source": "asr",
+    "base": "noticias de colombia"
+  },
+  {
+    "label": "reminder",
+    "text": "avísame en cinco minutos",
+    "source": "asr",
+    "base": "avísame en 5 minutos"
+  },
+  {
+    "label": "reminder",
+    "text": "pon un recordatorio en media hora",
+    "source": "asr",
+    "base": "pon un recordatorio en media hora"
+  },
+  {
+    "label": "reminder",
+    "text": "recuérdame llamar a mi mamá en una hora",
+    "source": "asr",
+    "base": "recuérdame llamar a mi mamá en una hora"
+  },
+  {
+    "label": "reminder_clock",
+    "text": "recuérdame a las ocho",
+    "source": "asr",
+    "base": "recuérdame a las 8"
+  },
+  {
+    "label": "reminder_clock",
+    "text": "despierta me a las cinco y media",
+    "source": "asr",
+    "base": "despiértame a las 5 y media"
+  },
+  {
+    "label": "reminder_clock",
+    "text": "avísame mañana a las siete",
+    "source": "asr",
+    "base": "avísame mañana a las 7"
+  },
+  {
+    "label": "reminder_list",
+    "text": "mis recordatorios",
+    "source": "asr",
+    "base": "mis recordatorios"
+  },
+  {
+    "label": "reminder_list",
+    "text": "que alarmas tengo",
+    "source": "asr",
+    "base": "qué alarmas tengo"
+  },
+  {
+    "label": "reminder_list",
+    "text": "lista de recordatorios",
+    "source": "asr",
+    "base": "lista de recordatorios"
+  },
+  {
+    "label": "reminder_cancel",
+    "text": "borra ese recordatorio",
+    "source": "asr",
+    "base": "borra ese recordatorio"
+  },
+  {
+    "label": "reminder_cancel",
+    "text": "quita el recordatorio de agua",
+    "source": "asr",
+    "base": "quita el recordatorio de agua"
+  },
+  {
+    "label": "reminder_cancel",
+    "text": "elimina la alarma de las seis",
+    "source": "asr",
+    "base": "elimina la alarma de las 6"
+  },
+  {
+    "label": "torch",
+    "text": "apaga el flash",
+    "source": "asr",
+    "base": "apaga el flash"
+  },
+  {
+    "label": "torch",
+    "text": "alumbra",
+    "source": "asr",
+    "base": "alumbra"
+  },
+  {
+    "label": "torch",
+    "text": "enciende la linterna",
+    "source": "asr",
+    "base": "enciende la linterna"
+  },
+  {
+    "label": "hands_free",
+    "text": "desactiva manos libres",
+    "source": "asr",
+    "base": "desactiva manos libres"
+  },
+  {
+    "label": "hands_free",
+    "text": "modo manos libres",
+    "source": "asr",
+    "base": "modo manos libres"
+  },
+  {
+    "label": "hands_free",
+    "text": "escucha continúa",
+    "source": "asr",
+    "base": "escucha continua"
+  },
+  {
+    "label": "inspect_money",
+    "text": "reconoce este billete",
+    "source": "asr",
+    "base": "reconoce este billete"
+  },
+  {
+    "label": "inspect_money",
+    "text": "cuánto vale este billete",
+    "source": "asr",
+    "base": "cuánto vale este billete"
+  },
+  {
+    "label": "inspect_money",
+    "text": "mira este billete",
+    "source": "asr",
+    "base": "mira este billete"
+  },
+  {
+    "label": "count_start",
+    "text": "inicia el conteo",
+    "source": "asr",
+    "base": "inicia el conteo"
+  },
+  {
+    "label": "count_start",
+    "text": "empieza a contar",
+    "source": "asr",
+    "base": "empieza a contar"
+  },
+  {
+    "label": "count_start",
+    "text": "quiero contar plata",
+    "source": "asr",
+    "base": "quiero contar plata"
+  },
+  {
+    "label": "count_add",
+    "text": "suma este billete",
+    "source": "asr",
+    "base": "suma este billete"
+  },
+  {
+    "label": "count_add",
+    "text": "cuenta este billete",
+    "source": "asr",
+    "base": "cuenta este billete"
+  },
+  {
+    "label": "count_add",
+    "text": "añade el billete",
+    "source": "asr",
+    "base": "añade el billete"
+  },
+  {
+    "label": "count_stop",
+    "text": "cierra el conteo",
+    "source": "asr",
+    "base": "cierra el conteo"
+  },
+  {
+    "label": "count_stop",
+    "text": "para de contar",
+    "source": "asr",
+    "base": "para de contar"
+  },
+  {
+    "label": "count_stop",
+    "text": "finaliza el conteo",
+    "source": "asr",
+    "base": "finaliza el conteo"
+  },
+  {
+    "label": "count_total",
+    "text": "total del conteo",
+    "source": "asr",
+    "base": "total del conteo"
+  },
+  {
+    "label": "count_total",
+    "text": "cuántos billetes llevó",
+    "source": "asr",
+    "base": "cuántos billetes llevo"
+  },
+  {
+    "label": "count_total",
+    "text": "cuanta plata conte",
+    "source": "asr",
+    "base": "cuánta plata conté"
+  },
+  {
+    "label": "wallet_open",
+    "text": "empezar el día con cien mil",
+    "source": "asr",
+    "base": "empezar el día con 100 mil"
+  },
+  {
+    "label": "wallet_open",
+    "text": "registra el efectivo inicial",
+    "source": "asr",
+    "base": "registra el efectivo inicial"
+  },
+  {
+    "label": "wallet_open",
+    "text": "tengo cincuenta mil en el bolsillo",
+    "source": "asr",
+    "base": "tengo 50 mil en el bolsillo"
+  },
+  {
+    "label": "expense_add",
+    "text": "anota una compra",
+    "source": "asr",
+    "base": "anota una compra"
+  },
+  {
+    "label": "expense_add",
+    "text": "registra un gasto de veinte mil",
+    "source": "asr",
+    "base": "registra un gasto de 20 mil"
+  },
+  {
+    "label": "expense_add",
+    "text": "compre almuerzo por doce mil",
+    "source": "asr",
+    "base": "compré almuerzo por 12 mil"
+  },
+  {
+    "label": "expense_total",
+    "text": "total de gastos",
+    "source": "asr",
+    "base": "total de gastos"
+  },
+  {
+    "label": "expense_total",
+    "text": "gastos de hoy",
+    "source": "asr",
+    "base": "gastos de hoy"
+  },
+  {
+    "label": "expense_total",
+    "text": "cuánto llevo gastado",
+    "source": "asr",
+    "base": "cuánto llevo gastado"
+  },
+  {
+    "label": "expense_list",
+    "text": "lista de gastos",
+    "source": "asr",
+    "base": "lista de gastos"
+  },
+  {
+    "label": "expense_list",
+    "text": "muéstrame las compras de hoy",
+    "source": "asr",
+    "base": "muéstrame las compras de hoy"
+  },
+  {
+    "label": "expense_list",
+    "text": "que gastos tengo",
+    "source": "asr",
+    "base": "qué gastos tengo"
+  },
+  {
+    "label": "wallet_summary",
+    "text": "saldo de la billetera",
+    "source": "asr",
+    "base": "saldo de la billetera"
+  },
+  {
+    "label": "wallet_summary",
+    "text": "cuanta plata tengo",
+    "source": "asr",
+    "base": "cuánta plata tengo"
+  },
+  {
+    "label": "wallet_summary",
+    "text": "resumen del efectivo",
+    "source": "asr",
+    "base": "resumen del efectivo"
+  },
+  {
+    "label": "wallet_reset",
+    "text": "borra los gastos de hoy",
+    "source": "asr",
+    "base": "borra los gastos de hoy"
+  },
+  {
+    "label": "wallet_reset",
+    "text": "empieza de cero la billetera",
+    "source": "asr",
+    "base": "empieza de cero la billetera"
+  },
+  {
+    "label": "wallet_reset",
+    "text": "limpia la caja",
+    "source": "asr",
+    "base": "limpia la caja"
+  },
+  {
+    "label": "math",
+    "text": "suma veinte mil más treinta mil",
+    "source": "asr",
+    "base": "suma 20 mil más 30 mil"
+  },
+  {
+    "label": "math",
+    "text": "cuánto es cinco por ocho",
+    "source": "asr",
+    "base": "cuánto es 5 por 8"
+  },
+  {
+    "label": "math",
+    "text": "divide cien entre cuatro",
+    "source": "asr",
+    "base": "divide 100 entre 4"
+  },
+  {
+    "label": "percent",
+    "text": "calcula el porcentaje",
+    "source": "asr",
+    "base": "calcula el porcentaje"
+  },
+  {
+    "label": "percent",
+    "text": "cuánto es el veinte porciento de cincuenta mil",
+    "source": "asr",
+    "base": "cuánto es el 20% de 50 mil"
+  },
+  {
+    "label": "percent",
+    "text": "saca el quince porciento",
+    "source": "asr",
+    "base": "saca el 15 por ciento"
+  },
+  {
+    "label": "change",
+    "text": "pague con cincuenta y vale treinta y dos",
+    "source": "asr",
+    "base": "pagué con 50 y vale 32"
+  },
+  {
+    "label": "change",
+    "text": "vueltas de una compra",
+    "source": "asr",
+    "base": "vueltas de una compra"
+  },
+  {
+    "label": "change",
+    "text": "cuánto es el cambio",
+    "source": "asr",
+    "base": "cuánto es el cambio"
+  },
+  {
+    "label": "chat",
+    "text": "cómo estás",
+    "source": "asr",
+    "base": "cómo estás"
+  },
+  {
+    "label": "chat",
+    "text": "buenos días",
+    "source": "asr",
+    "base": "buenos días"
+  },
+  {
+    "label": "chat",
+    "text": "buenas tardes",
+    "source": "asr",
+    "base": "buenas tardes"
+  },
+  {
+    "label": "unknown",
+    "text": "pon música",
+    "source": "asr",
+    "base": "pon música"
+  },
+  {
+    "label": "unknown",
+    "text": "llama a mi mamá",
+    "source": "asr",
+    "base": "llama a mi mamá"
+  },
+  {
+    "label": "unknown",
+    "text": "envía un mensaje",
+    "source": "asr",
+    "base": "envía un mensaje"
+  }
+]

@@ -8,7 +8,6 @@ import com.juanvillota.eco.core.Ledger
 import com.juanvillota.eco.core.MetricsStore
 import com.juanvillota.eco.core.ReminderStore
 import com.juanvillota.eco.core.SettingsStore
-import com.juanvillota.eco.llm.LlmManager
 import com.juanvillota.eco.nlu.IntentRouter
 import com.juanvillota.eco.platform.DiagnosticsExporter
 import com.juanvillota.eco.platform.NotificationHelper
@@ -34,7 +33,6 @@ class AppContainer(context: Context) {
     val vision = VisionEngine(appContext)
     val tts = AndroidTts(appContext)
     val asr = VoskAsr(appContext)
-    val llm = LlmManager(appContext)
     val intentRouter = IntentRouter(appContext)
     val scheduler = ReminderScheduler(appContext, reminders)
     val diagnostics = DiagnosticsExporter(appContext)
@@ -64,7 +62,6 @@ class AppContainer(context: Context) {
         }
         scope.launch { vision.initialize() }
         scope.launch { asr.ensureModel() }
-        scope.launch { llm.refreshState() }
         scope.launch { intentRouter.load() }
         scope.launch { scheduler.rescheduleAll() }
     }

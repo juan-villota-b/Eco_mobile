@@ -53,15 +53,14 @@ import androidx.compose.ui.unit.dp
 import com.juanvillota.eco.R
 import com.juanvillota.eco.contract.ChatUi
 import com.juanvillota.eco.contract.EcoActions
-import com.juanvillota.eco.contract.LlmStatus
 import com.juanvillota.eco.contract.MetricsUi
 import com.juanvillota.eco.contract.ModelFileUi
 import com.juanvillota.eco.contract.ModelsUi
 import com.juanvillota.eco.contract.ReminderUi
 import com.juanvillota.eco.contract.UiState
 import com.juanvillota.eco.core.AgentToolCatalog
+import com.juanvillota.eco.core.ToolTrace
 import com.juanvillota.eco.core.ToolSpec
-import com.juanvillota.eco.llm.LlmModels
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -98,8 +97,8 @@ fun AdvancedScreen(
         item { AdvancedHeader(actions = actions) }
         item { SettingsSection(state = state, actions = actions) }
         item { MetricsSection(metrics = state.metrics, lastAction = state.lastAction) }
-        item { ModelsSection(state = state, actions = actions) }
-        item { ToolsSection() }
+        item { ModelsSection(state = state) }
+        item { ToolsSection(state = state) }
         item { RemindersSection(reminders = state.reminders, actions = actions) }
         item { HistorySection(chats = state.chats) }
         item { DiagnosticsSection(selfTest = state.selfTest, actions = actions) }
@@ -305,10 +304,6 @@ private fun MetricsSection(
             value = readinessLabel(metrics.ttsReady),
         )
         InfoRow(
-            label = stringResource(R.string.metric_llm),
-            value = metricsLlmLabel(metrics.llmStatus, noData),
-        )
-        InfoRow(
             label = stringResource(R.string.metric_ram),
             value = if (metrics.ramTotalMb <= 0L) {
                 noData
@@ -373,14 +368,8 @@ private fun readinessLabel(ready: Boolean): String {
 @Composable
 private fun ModelsSection(
     state: UiState,
-    actions: EcoActions,
 ) {
     val models: ModelsUi = state.models
-    val llm = state.models.llm
-    val llmState = llm.state
-    val download = llm.download
-    val downloaded = llmState.isDownloaded
-
     AdvancedSection(title = stringResource(R.string.advanced_models_title)) {
         ModelFileRow(
             title = stringResource(R.string.model_detector),
@@ -394,179 +383,6 @@ private fun ModelsSection(
             title = stringResource(R.string.model_vosk),
             model = models.vosk,
         )
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 12.dp),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-
-        Text(
-            text = stringResource(R.string.model_llm),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LlmModels.all.forEach { option ->
-                EcoChoice(
-                    label = option.label,
-                    selected = llm.selectedId == option.id,
-                    onClick = { actions.onSelectLlmModel(option.id) },
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp,
-                    contentDescription = option.label,
-                )
-            }
-        }
-        Text(
-            text = stringResource(R.string.llm_mode_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = llmState.modelName,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = modelSizeLabel(llmState.sizeBytes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = llmStatusLabel(llmState.status),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (llmState.tokensPerSecond > 0f) {
-                Text(
-                    text = stringResource(
-                        R.string.model_tokens_per_second,
-                        formatDecimal(llmState.tokensPerSecond, 1),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-        }
-        if (llmState.modelPath.isNotBlank()) {
-            Text(
-                text = stringResource(R.string.model_path) + ": " + llmState.modelPath,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        if (download.active) {
-            LinearProgressIndicator(
-                progress = { download.progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp),
-            )
-            Text(
-                text = stringResource(
-                    R.string.llm_progress,
-                    formatPercent(download.progress),
-                ),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-        if (download.message.isNotBlank()) {
-            Text(
-                text = download.message,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (download.error) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = actions::onDownloadLlm,
-                enabled = !downloaded && !download.active,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = EcoDimens.AdvancedTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.llm_download),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            OutlinedButton(
-                onClick = actions::onCancelDownload,
-                enabled = download.active,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = EcoDimens.AdvancedTouchTarget),
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Text(
-                    text = stringResource(R.string.llm_cancel_download),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = actions::onLoadLlm,
-                enabled = downloaded && !llmState.isReady,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = EcoDimens.AdvancedTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.llm_load),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            OutlinedButton(
-                onClick = actions::onUnloadLlm,
-                enabled = llmState.isReady,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = EcoDimens.AdvancedTouchTarget),
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Text(
-                    text = stringResource(R.string.llm_unload),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-        OutlinedButton(
-            onClick = actions::onDeleteLlm,
-            enabled = downloaded && !download.active,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = EcoDimens.AdvancedTouchTarget),
-            border = BorderStroke(2.dp, MaterialTheme.colorScheme.error),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error,
-            ),
-        ) {
-            Text(
-                text = stringResource(R.string.llm_delete),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
     }
 }
 
@@ -617,20 +433,7 @@ private fun ModelFileRow(
 }
 
 @Composable
-private fun llmStatusLabel(status: LlmStatus): String {
-    val res = when (status) {
-        LlmStatus.NOT_INSTALLED -> R.string.llm_status_not_installed
-        LlmStatus.LOADING -> R.string.llm_status_loading
-        LlmStatus.READY -> R.string.llm_status_ready
-        LlmStatus.GENERATING -> R.string.llm_status_generating
-        LlmStatus.UNAVAILABLE -> R.string.llm_status_unavailable
-        LlmStatus.ERROR -> R.string.llm_status_error
-    }
-    return stringResource(res)
-}
-
-@Composable
-private fun ToolsSection() {
+private fun ToolsSection(state: UiState) {
     AdvancedSection(title = stringResource(R.string.advanced_tools_title)) {
         Text(
             text = stringResource(R.string.advanced_tools_body),
@@ -650,14 +453,14 @@ private fun ToolsSection() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             skill.tools.forEach { tool ->
-                ToolRow(tool = tool)
+                ToolRow(tool = tool, traces = state.toolTraces)
             }
         }
     }
 }
 
 @Composable
-private fun ToolRow(tool: ToolSpec) {
+private fun ToolRow(tool: ToolSpec, traces: List<ToolTrace>) {
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -718,6 +521,11 @@ private fun ToolRow(tool: ToolSpec) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
+                        text = "Lo más importante: " + AgentToolCatalog.hint(tool.name),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.primary,
+                    )
+                    Text(
                         text = tool.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
@@ -753,6 +561,34 @@ private fun ToolRow(tool: ToolSpec) {
                         label = stringResource(R.string.advanced_tools_implementation),
                         code = tool.implementation,
                     )
+                    val trace = traces.firstOrNull { it.tool == tool.name }
+                    Text(
+                        text = "Última llamada",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurface,
+                    )
+                    if (trace == null) {
+                        Text(
+                            text = "Aún no se ha llamado esta tool.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    } else {
+                        ToolCodeBlock(label = "Entrada", code = trace.input)
+                        ToolCodeBlock(label = "Salida", code = trace.output)
+                        Text(
+                            text = buildString {
+                                append("ruta: ")
+                                append(trace.route)
+                                if (trace.confidence != null) {
+                                    append(" · confianza: ")
+                                    append("%.2f".format(trace.confidence))
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -1025,21 +861,6 @@ private fun AdvancedSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
-    }
-}
-
-@Composable
-private fun metricsLlmLabel(raw: String, fallback: String): String {
-    val normalized = raw.trim().lowercase()
-    return when (normalized) {
-        "ready" -> stringResource(R.string.llm_status_ready)
-        "loading" -> stringResource(R.string.llm_status_loading)
-        "generating" -> stringResource(R.string.llm_status_generating)
-        "unavailable" -> stringResource(R.string.llm_status_unavailable)
-        "error" -> stringResource(R.string.llm_status_error)
-        "not_installed", "not installed" -> stringResource(R.string.llm_status_not_installed)
-        "", "no" -> fallback
-        else -> raw
     }
 }
 

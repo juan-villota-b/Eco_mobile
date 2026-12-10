@@ -16,16 +16,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.juanvillota.eco.AppContainer
+import com.juanvillota.eco.core.ToolTraceStore
 import com.juanvillota.eco.BuildConfig
 import com.juanvillota.eco.EcoApp
 import com.juanvillota.eco.contract.AgentResult
 import com.juanvillota.eco.contract.ChatUi
 import com.juanvillota.eco.contract.CountUi
 import com.juanvillota.eco.contract.Destination
-import com.juanvillota.eco.contract.DownloadState
 import com.juanvillota.eco.contract.EcoActions
 import com.juanvillota.eco.contract.EcoStatus
-import com.juanvillota.eco.contract.LlmUi
 import com.juanvillota.eco.contract.MessageRole
 import com.juanvillota.eco.contract.MessageUi
 import com.juanvillota.eco.contract.MetricsUi
@@ -39,7 +38,6 @@ import com.juanvillota.eco.contract.UiState
 import com.juanvillota.eco.contract.VisionResult
 import com.juanvillota.eco.contract.VisionUi
 import com.juanvillota.eco.contract.denominationToWords
-import com.juanvillota.eco.llm.LlmModels
 import com.juanvillota.eco.platform.DiagnosticsExporter
 import com.juanvillota.eco.platform.NotificationHelper
 import com.juanvillota.eco.platform.ReminderReceiver
@@ -135,6 +133,7 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         refreshChats()
         refreshModels()
         startTicker()
+        startTraceCollector()
     }
 
     private fun registerReminderReceiver() {
@@ -234,20 +233,12 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 }
             }
         }
+    }
+
+    private fun startTraceCollector() {
         viewModelScope.launch {
-            container.llm.llmState.collect { llm ->
-                _state.update {
-                    it.copy(
-                        llm = it.llm.copy(state = llm),
-                        models = it.models.copy(llm = it.models.llm.copy(state = llm)),
-                        metrics = it.metrics.copy(llmStatus = llm.status.name.lowercase()),
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            container.llm.download.collect { download ->
-                _state.update { it.copy(llm = it.llm.copy(download = download)) }
+            ToolTraceStore.traces.collect { traces ->
+                _state.update { it.copy(toolTraces = traces) }
             }
         }
     }
@@ -637,75 +628,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
         container.settings.update { it.copy(textScale = value) }
     }
 
-    override fun onDownloadLlm() {
-        viewModelScope.launch {
-            if (_state.value.llm.download.active) return@launch
-            val option = container.llm.selectedModel()
-            _state.update { it.copy(snackbar = "Descargando ${option.label}…") }
-            val ok = withContext(Dispatchers.IO) { container.llm.downloadModel(option) }
-            refreshModels()
-            _state.update {
-                it.copy(
-                    snackbar = if (ok) "${option.label} descargado y verificado."
-                    else "No se pudo descargar el modelo. Revisa la conexión.",
-                )
-            }
-        }
-    }
-
-    override fun onSelectLlmModel(id: String) {
-        val option = LlmModels.byId(id) ?: return
-        container.llm.selectModel(option)
-        _state.update { it.copy(llm = it.llm.copy(selectedId = option.id)) }
-        refreshModels()
-    }
-
-    override fun onCancelDownload() {
-        container.llm.cancelDownload()
-        _state.update { it.copy(snackbar = "Descarga cancelada.") }
-    }
-
-    override fun onLoadLlm() {
-        viewModelScope.launch {
-            val option = container.llm.selectedModel()
-            val file = container.llm.findInstalledModel(option)
-            if (file == null) {
-                _state.update { it.copy(snackbar = "Primero descarga ${option.label}.") }
-                return@launch
-            }
-            _state.update { it.copy(status = EcoStatus.THINKING, statusDetail = "Cargando modelo") }
-            val ok = withContext(Dispatchers.IO) {
-                runCatching { container.llm.loadModel(file.absolutePath) }.getOrDefault(false)
-            }
-            refreshModels()
-            _state.update {
-                it.copy(
-                    status = EcoStatus.READY,
-                    statusDetail = if (ok) "Modelo cargado" else "No se pudo cargar el modelo",
-                    snackbar = if (ok) "Modelo local listo." else "El modelo no se pudo cargar.",
-                )
-            }
-        }
-    }
-
-    override fun onUnloadLlm() {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (container.llm.ready) container.llm.unload()
-            refreshModels()
-        }
-    }
-
-    override fun onDeleteLlm() {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (container.llm.ready) container.llm.unload()
-            val deleted = container.llm.deleteModel(container.llm.selectedModel())
-            refreshModels()
-            _state.update {
-                it.copy(snackbar = if (deleted) "Modelo eliminado." else "No había modelo instalado.")
-            }
-        }
-    }
-
     override fun onSelfTest() {
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(selfTest = "Ejecutando autodiagnóstico…") }
@@ -723,14 +645,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 appendLine("  Visión ONNX: ${if (visionReady) "OK" else "NO DISPONIBLE"}")
                 appendLine("  Vosk: ${if (container.asr.ready) "OK" else "NO DISPONIBLE"}")
                 appendLine("  TTS: ${if (container.tts.ready) "OK" else "NO DISPONIBLE"}")
-                val llmFile = container.llm.findInstalledModel()
-                appendLine(
-                    "  LLM 1.2B: " + when {
-                        llmFile == null -> "NO INSTALADO"
-                        container.llm.ready -> "CARGADO (${formatBytes(llmFile.length())})"
-                        else -> "INSTALADO (${formatBytes(llmFile.length())})"
-                    }
-                )
                 appendLine()
                 appendLine("Visión sobre muestras")
                 val samples = listOf(
@@ -776,7 +690,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                 appendLine("  \"visionReady\": ${container.vision.ready},")
                 appendLine("  \"asrReady\": ${container.asr.ready},")
                 appendLine("  \"ttsReady\": ${container.tts.ready},")
-                appendLine("  \"llmStatus\": \"${container.llm.llmState.value.status}\",")
                 appendLine("  \"settings\": \"${container.settings.snapshot()}\",")
                 appendLine("  \"selfTest\": ${jsonString(_state.value.selfTest)}")
                 appendLine("}")
@@ -1186,12 +1099,8 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
     }
 
     private fun refreshModels() {
-        val selected = container.llm.selectedModel()
-        val llm = container.llm.llmState.value
-        val file = container.llm.findInstalledModel(selected)
         _state.update {
             it.copy(
-                llm = it.llm.copy(state = llm),
                 models = ModelsUi(
                     detector = ModelFileUi(
                         name = "billetes_detector.onnx",
@@ -1210,15 +1119,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                         sizeBytes = dirSize(File(appContext.filesDir, "vosk")),
                         ready = container.asr.ready,
                         path = "files/vosk/vosk-model-small-es-0.42",
-                    ),
-                    llm = LlmUi(
-                        state = llm.copy(
-                            modelName = file?.name ?: selected.fileName,
-                            modelPath = file?.absolutePath ?: "",
-                            sizeBytes = file?.length() ?: 0L,
-                        ),
-                        download = container.llm.download.value,
-                        selectedId = selected.id,
                     ),
                 ),
             )
@@ -1246,7 +1146,6 @@ class EcoViewModel(application: Application) : AndroidViewModel(application), Ec
                     visionMedianMs = it.vision.medianInferenceMs,
                     asrReady = container.asr.ready,
                     ttsReady = container.tts.ready,
-                    llmStatus = container.llm.llmState.value.status.name.lowercase(),
                     ramUsedMb = usedMb,
                     ramTotalMb = totalMb,
                     batteryPercent = battery.first,

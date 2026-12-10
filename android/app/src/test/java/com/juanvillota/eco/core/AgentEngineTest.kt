@@ -138,7 +138,7 @@ class AgentEngineTest {
     }
 
     @Test
-    fun controlsTheCameraTorch() = runTest {
+    fun controlsTheTorch() = runTest {
         val h = harness()
         assertEquals("torch_on", h.engine.handle("Prende el flash").action)
         assertEquals("torch_off", h.engine.handle("Apaga la linterna").action)
@@ -312,10 +312,8 @@ class AgentEngineTest {
     }
 
     @Test
-    fun controlsCameraHandsFreeAndAudio() = runTest {
+    fun controlsHandsFreeAndAudio() = runTest {
         val h = harness()
-        assertEquals("camera_start", h.engine.handle("Abre la cámara").action)
-        assertEquals("camera_stop", h.engine.handle("Detén la cámara").action)
         assertEquals("hands_free_start", h.engine.handle("Activa manos libres").action)
         assertEquals("hands_free_stop", h.engine.handle("Desactiva manos libres").action)
         assertEquals("stop_audio", h.engine.handle("Detén el audio").action)

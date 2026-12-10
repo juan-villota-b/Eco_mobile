@@ -219,7 +219,7 @@ private fun DockStrip(
     }
 
     val transcript = state.transcript.trim()
-    val modelMissing = !state.llm.state.isReady
+    val modelMissing = false
     val line = when {
         !state.permissions.microphone -> stringResource(R.string.now_err_mic)
         state.status == EcoStatus.ERROR -> stringResource(R.string.now_err_listen)

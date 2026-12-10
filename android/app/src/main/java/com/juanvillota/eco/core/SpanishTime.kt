@@ -11,7 +11,7 @@ import java.time.temporal.ChronoUnit
 /**
  * Spanish clock and calendar parsing for local reminders and time answers.
  *
- * Everything is computed from the device clock; no network or LLM is involved.
+ * Everything is computed from the device clock; no network or language model is involved.
  * Dates are expressed as epoch milliseconds so reminder alarms can consume them
  * directly.
  */

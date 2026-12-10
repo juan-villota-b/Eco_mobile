@@ -7,14 +7,17 @@ import com.juanvillota.eco.contract.Destination
 import com.juanvillota.eco.contract.VisionPort
 import com.juanvillota.eco.contract.VisionResult
 import com.juanvillota.eco.nlu.IntentRouter
+import com.juanvillota.eco.platform.OnlineTools
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
 /**
  * Deterministic Spanish agent for Eco.
  *
- * Money, time, counting, reminders, change and navigation never pass through
- * the LLM. The model is only invited to phrase open conversation when it is
- * ready; every critical answer comes from the local rules in this class.
+ * The local text intent router selects the tool; money, time, counting,
+ * reminders, change and navigation are executed by the deterministic methods
+ * in this class. There is no LLM in the agent path.
  */
 class AgentEngine(
     private val appContext: Context?,
@@ -54,10 +57,19 @@ class AgentEngine(
         clock,
     )
 
+    private var traceTool: String? = null
+    private var traceInput: String = ""
+    private var traceConfidence: Float? = null
+    private var traceRoute: String = ""
+
     suspend fun handle(text: String, source: String = "text"): AgentResult {
         val started = System.nanoTime()
         val clean = text.trim()
         val now = clock()
+        traceTool = null
+        traceInput = ""
+        traceConfidence = null
+        traceRoute = ""
         val result = try {
             if (clean.isEmpty()) {
                 AgentResult(
@@ -72,8 +84,22 @@ class AgentEngine(
                 "No pude completar esa orden. Intenta de nuevo con una frase corta.",
             )
         }
-        val finalResult = result.withToolName()
+        var finalResult = result.withToolName()
         val elapsed = (System.nanoTime() - started) / 1_000_000.0
+        val tool = traceTool
+        if (tool != null) {
+            finalResult = finalResult.copy(meta = finalResult.meta + ("tool" to tool))
+            ToolTraceStore.record(
+                ToolTrace(
+                    tool = tool,
+                    input = traceInput,
+                    output = finalResult.spoken,
+                    confidence = traceConfidence,
+                    route = traceRoute,
+                    at = now,
+                ),
+            )
+        }
         record(finalResult, clean, source, elapsed)
         return finalResult
     }
@@ -87,6 +113,10 @@ class AgentEngine(
         if (decision != null) {
             if (decision.tool != null && !decision.needsClarification) {
                 val route = resolveRoute(text, now)
+                traceTool = decision.tool
+                traceConfidence = decision.confidence
+                traceInput = "texto: " + text + "\nargs: " + (route?.arguments ?: emptyMap<String, Any>())
+                traceRoute = route?.action ?: decision.tool
                 if (route != null && route.action in actionsFor(decision.tool)) {
                     return execute(route, text, "router", now)
                 }
@@ -95,20 +125,74 @@ class AgentEngine(
             }
             if (decision.chat) return conversation(text)
             if (decision.needsClarification) {
-                val best = decision.top.firstOrNull()?.first?.replace('_', ' ')
                 return AgentResult(
                     "clarify",
-                    if (best.isNullOrBlank()) {
-                        "¿Puedes decirlo de otra forma?"
-                    } else {
-                        "No estoy seguro. ¿Quisiste decir $best?"
-                    },
+                    clarificationFor(decision.top.firstOrNull()?.first),
                 )
             }
         }
         val route = resolveRoute(text, now)
-        if (route != null) return execute(route, text, "router", now)
+        if (route != null) {
+            traceTool = toolNameForAction(route.action)
+            traceInput = "texto: " + text + "\nargs: " + route.arguments
+            traceRoute = route.action
+            return execute(route, text, "router", now)
+        }
         return conversation(text)
+    }
+
+    private fun clarificationFor(tool: String?): String = when (tool) {
+        "time_now" -> "¿Quieres la hora o la fecha?"
+        "help" -> "¿Quieres que te diga qué puedo hacer?"
+        "open" -> "¿A qué pantalla quieres ir?"
+        "repeat_last" -> "¿Quieres que repita la última respuesta?"
+        "volume_control" -> "¿Subo, bajo o silencio el volumen?"
+        "battery_status" -> "¿Quieres saber la batería?"
+        "system_status" -> "¿Quieres el estado del sistema?"
+        "weather" -> "¿Para qué ciudad quieres el clima?"
+        "news" -> "¿Quieres que te lea las noticias?"
+        "reminder" -> "¿Qué quieres recordar y en cuánto tiempo?"
+        "reminder_clock" -> "¿A qué hora quieres el recordatorio?"
+        "reminder_list" -> "¿Quieres ver tus recordatorios?"
+        "reminder_cancel" -> "¿Cuál recordatorio quieres cancelar?"
+        "torch" -> "¿Prendo o apago la linterna?"
+        "hands_free" -> "¿Activo o desactivo manos libres?"
+        "inspect_money" -> "¿Quieres que identifique el billete?"
+        "count_start" -> "¿Quieres empezar a contar billetes?"
+        "count_add" -> "¿Agrego este billete al conteo?"
+        "count_stop" -> "¿Termino el conteo?"
+        "count_total" -> "¿Quieres el total del conteo?"
+        "wallet_open" -> "¿Con cuánto efectivo empiezas el día?"
+        "expense_add" -> "¿Cuánto gastaste y en qué?"
+        "expense_total" -> "¿Quieres el total de gastos de hoy?"
+        "expense_list" -> "¿Quieres la lista de compras de hoy?"
+        "wallet_summary" -> "¿Quieres saber cuánto te queda?"
+        "wallet_reset" -> "¿Seguro que borro la billetera de hoy?"
+        "math" -> "¿Qué operación quieres hacer?"
+        "percent" -> "¿Qué porcentaje quieres calcular?"
+        "change" -> "¿Con cuánto pagaste y cuánto vale?"
+        else -> "No entendí. ¿Puedes decirlo de otra forma?"
+    }
+
+    private fun toolNameForAction(action: String): String = when {
+        action == "time" || action == "time_until" -> "time_now"
+        action == "calc_sum" || action == "calc_math" -> "math"
+        action == "calc_percent" -> "percent"
+        action == "calc_change" -> "change"
+        action == "reminder_set" || action.startsWith("reminder_") -> "reminder"
+        action == "expense_add" -> "expense_add"
+        action == "expense_total" -> "expense_total"
+        action == "expense_list" -> "expense_list"
+        action.startsWith("wallet_") -> action
+        action.startsWith("count_") || action.startsWith("ledger_") -> action
+        action == "inspect_money" -> "inspect_money"
+        action == "torch_on" || action == "torch_off" -> "torch"
+        action.startsWith("hands_free_") -> "hands_free"
+        action.startsWith("view_") -> "open"
+        action == "help" -> "help"
+        action == "repeat_last" -> "repeat_last"
+        action == "system_status" -> "system_status"
+        else -> action
     }
 
     private fun actionsFor(tool: String): Set<String> = when (tool) {
@@ -143,12 +227,7 @@ class AgentEngine(
         else -> emptySet()
     }
 
-    /** Only for tests/offline harnesses where no LLM instance exists. */
-    private suspend fun deterministicDispatch(text: String, source: String, now: Long): AgentResult {
-        val route = resolveRoute(text, now)
-        if (route != null) return execute(route, text, source, now)
-        return conversation(text)
-    }
+
 
     private suspend fun executeTool(
         name: String,
@@ -210,17 +289,11 @@ class AgentEngine(
                 mapOf("expected" to ((arguments["expected"] as? String).orEmpty())),
             )
             "system_status" -> AgentRoute("system_status")
-            "camera" -> {
-                val on = onOff(arguments, text)
-                    ?: return AgentResult("none", "¿Enciendo o apago la cámara?")
-                AgentRoute(if (on) "camera_start" else "camera_stop")
-            }
             "torch" -> {
                 val on = onOff(arguments, text)
                     ?: return AgentResult("none", "¿Prendo o apago la linterna?")
                 AgentRoute(if (on) "torch_on" else "torch_off")
             }
-            "camera_settings" -> AgentRoute("view_settings")
             "hands_free" -> {
                 val on = onOff(arguments, text)
                     ?: return AgentResult("none", "¿Activo o desactivo manos libres?")
@@ -240,8 +313,8 @@ class AgentEngine(
             "repeat_last" -> return repeatLast()
             "battery_status" -> return batteryStatus()
             "volume_control" -> return volumeControl(text)
-            "weather" -> return AgentResult("weather", "Todavía no puedo consultar el clima.")
-            "news" -> return AgentResult("news", "Todavía no puedo consultar las noticias.")
+            "weather" -> return weatherAnswer(text)
+            "news" -> return newsAnswer(text)
             "respond" -> return AgentResult(
                 "chat",
                 (arguments["text"] as? String)?.trim().orEmpty().ifEmpty { "No tengo una respuesta." },
@@ -340,7 +413,7 @@ class AgentEngine(
             action.startsWith("wallet_") -> "wallet"
             action.startsWith("count_") || action.startsWith("ledger_") -> "counter"
             action == "inspect_money" -> "vision"
-            action.startsWith("torch_") -> "camera"
+            action.startsWith("torch_") -> "torch"
             action == "system_status" -> "system_status"
             else -> null
         } ?: return this
@@ -431,8 +504,6 @@ class AgentEngine(
             "help" -> AgentResult("help", HELP_TEXT, navigate = Destination.HELP)
             "time" -> timeAnswer(arguments, now)
             "time_until" -> timeUntil(arguments, now)
-            "camera_start" -> AgentResult("camera_start", "Enciendo la cámara.")
-            "camera_stop" -> AgentResult("camera_stop", "Apago la cámara.")
             "hands_free_start" -> AgentResult(
                 "hands_free_start",
                 "Activo manos libres. Di ${settings.snapshot().wakeWord} y luego tu orden.",
@@ -464,6 +535,31 @@ class AgentEngine(
             )
             else -> conversation(text)
         }
+    }
+
+    private suspend fun weatherAnswer(text: String): AgentResult {
+        val city = Regex("""\ben\s+([a-záéíóúñ ]{3,30})$""", RegexOption.IGNORE_CASE)
+            .find(text.trim())?.groupValues?.get(1)?.trim()
+        val answer = withContext(Dispatchers.IO) {
+            appContext?.let { OnlineTools.weather(it, city) }
+                ?: "No puedo consultar el clima en este dispositivo."
+        }
+        return AgentResult("weather", answer)
+    }
+
+    private suspend fun newsAnswer(text: String): AgentResult {
+        val folded = TextSupport.foldLower(text)
+        val topic = when {
+            "deporte" in folded -> "deportes"
+            "tecnolog" in folded -> "tecnología"
+            "colombia" in folded -> "colombia"
+            else -> null
+        }
+        val answer = withContext(Dispatchers.IO) {
+            appContext?.let { OnlineTools.news(it, topic) }
+                ?: "No puedo consultar las noticias en este dispositivo."
+        }
+        return AgentResult("news", answer)
     }
 
     private fun batteryStatus(): AgentResult {
@@ -913,11 +1009,11 @@ class AgentEngine(
 
     private fun systemStatus(): AgentResult {
         val visionState = if (vision?.ready == true) "visión lista" else "visión no disponible"
-        val llmState = "conversación local"
+        val routerState = "router local listo"
         val countState = if (ledger.snapshot().counting) "conteo activo" else "conteo detenido"
         return AgentResult(
             "system_status",
-            "Estado: $visionState; $llmState; $countState.",
+            "Estado: $visionState; $routerState; $countState.",
         )
     }
 

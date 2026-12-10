@@ -16,4 +16,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "Eco"
 include(":app")
-include(":llama")

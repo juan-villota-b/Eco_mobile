@@ -5,6 +5,7 @@ No transformer. TF-IDF over word tokens + char 3-5 grams, logistic regression.
 The Kotlin side reproduces normalize() and features() exactly.
 """
 import json
+from pathlib import Path
 import math
 import random
 import re
@@ -287,6 +288,18 @@ def build():
             for v in augment(p):
                 X2.append(v)
                 y2.append(label)
+    asr_path = Path(__file__).with_name("asr_examples.json")
+    if asr_path.exists():
+        asr = json.loads(asr_path.read_text(encoding="utf-8"))
+        added = 0
+        for item in asr:
+            text = str(item.get("text", "")).strip()
+            label = str(item.get("label", "")).strip()
+            if text and label in BASE:
+                X2.append(text)
+                y2.append(label)
+                added += 1
+        print(f"added {added} real ASR transcripts")
     vec2 = TfidfVectorizer(
         analyzer=features, lowercase=False, preprocessor=None, tokenizer=None,
         min_df=1, sublinear_tf=False, max_features=12000,

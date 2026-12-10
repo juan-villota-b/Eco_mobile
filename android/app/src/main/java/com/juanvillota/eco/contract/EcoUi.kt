@@ -1,6 +1,7 @@
 package com.juanvillota.eco.contract
 
 import android.graphics.Bitmap
+import com.juanvillota.eco.core.ToolTrace
 
 /** High-level state shown by the "Ahora" screen. */
 enum class EcoStatus {
@@ -24,12 +25,6 @@ data class VisionUi(
     /** Size of the analyzed frame, for mapping normalized boxes over the preview. */
     val frameWidth: Int = 0,
     val frameHeight: Int = 0,
-)
-
-data class LlmUi(
-    val state: LlmState = LlmState(),
-    val download: DownloadState = DownloadState(),
-    val selectedId: String = "350m",
 )
 
 data class CountUi(
@@ -66,7 +61,6 @@ data class MetricsUi(
     val visionMedianMs: Float = 0f,
     val asrReady: Boolean = false,
     val ttsReady: Boolean = false,
-    val llmStatus: String = "no",
     val ramUsedMb: Long = 0L,
     val ramTotalMb: Long = 0L,
     val batteryPercent: Int = -1,
@@ -86,7 +80,6 @@ data class ModelsUi(
     val detector: ModelFileUi = ModelFileUi("billetes_detector.onnx", 0L, false),
     val classifier: ModelFileUi = ModelFileUi("billetes_classifier.onnx", 0L, false),
     val vosk: ModelFileUi = ModelFileUi("vosk-model-small-es-0.42", 0L, false),
-    val llm: LlmUi = LlmUi(),
 )
 
 data class ReminderUi(
@@ -138,7 +131,6 @@ data class UiState(
     val busy: Boolean = false,
     val initialized: Boolean = false,
     val vision: VisionUi = VisionUi(),
-    val llm: LlmUi = LlmUi(),
     val count: CountUi = CountUi(),
     val permissions: PermissionsUi = PermissionsUi(),
     val settings: SettingsUi = SettingsUi(),
@@ -148,13 +140,14 @@ data class UiState(
     val chats: List<ChatUi> = emptyList(),
     val messages: List<MessageUi> = emptyList(),
     val selfTest: String = "",
+    val toolTraces: List<ToolTrace> = emptyList(),
     val snackbar: String? = null,
     val appVersion: String = "",
 )
 
 /**
  * Callbacks invoked by the UI. The ViewModel owns all state transitions; the
- * Compose layer never touches stores, ONNX, Vosk or llama.cpp directly.
+ * Compose layer never touches stores, ONNX or Vosk directly.
  */
 interface EcoActions {
     /** Toggles listening; kept for accessibility actions and compatibility. */
@@ -193,12 +186,6 @@ interface EcoActions {
     fun onLowPowerToggle(enabled: Boolean)
     fun onThemeChange(theme: String)
     fun onTextScale(value: Float)
-    fun onDownloadLlm()
-    fun onCancelDownload()
-    fun onLoadLlm()
-    fun onUnloadLlm()
-    fun onDeleteLlm()
-    fun onSelectLlmModel(id: String)
     fun onSelfTest()
     fun onExportDiagnostics()
     fun onClearReminders()

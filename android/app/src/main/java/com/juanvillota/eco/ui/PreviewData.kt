@@ -3,12 +3,8 @@ package com.juanvillota.eco.ui
 import android.graphics.Bitmap
 import com.juanvillota.eco.contract.ChatUi
 import com.juanvillota.eco.contract.CountUi
-import com.juanvillota.eco.contract.DownloadState
 import com.juanvillota.eco.contract.EcoActions
 import com.juanvillota.eco.contract.EcoStatus
-import com.juanvillota.eco.contract.LlmState
-import com.juanvillota.eco.contract.LlmStatus
-import com.juanvillota.eco.contract.LlmUi
 import com.juanvillota.eco.contract.MetricsUi
 import com.juanvillota.eco.contract.MessageRole
 import com.juanvillota.eco.contract.MessageUi
@@ -51,12 +47,6 @@ internal object PreviewEcoActions : EcoActions {
     override fun onLowPowerToggle(enabled: Boolean) = Unit
     override fun onThemeChange(theme: String) = Unit
     override fun onTextScale(value: Float) = Unit
-    override fun onDownloadLlm() = Unit
-    override fun onCancelDownload() = Unit
-    override fun onLoadLlm() = Unit
-    override fun onUnloadLlm() = Unit
-    override fun onDeleteLlm() = Unit
-    override fun onSelectLlmModel(id: String) = Unit
     override fun onSelfTest() = Unit
     override fun onExportDiagnostics() = Unit
     override fun onClearReminders() = Unit
@@ -128,7 +118,6 @@ internal val PreviewNowState = UiState(
         visionMedianMs = 124f,
         asrReady = true,
         ttsReady = true,
-        llmStatus = "ready",
         ramUsedMb = 1_850L,
         ramTotalMb = 8_000L,
         batteryPercent = 74,
@@ -140,15 +129,6 @@ internal val PreviewNowState = UiState(
         detector = ModelFileUi("billetes_detector.onnx", 9_863_571L, true, "/data/models/billetes_detector.onnx"),
         classifier = ModelFileUi("billetes_classifier.onnx", 6_186_716L, true, "/data/models/billetes_classifier.onnx"),
         vosk = ModelFileUi("vosk-model-small-es-0.42", 57_000_000L, true, "/data/vosk"),
-        llm = LlmUi(
-            state = LlmState(
-                status = LlmStatus.READY,
-                modelName = "LFM2.5-1.2B-Instruct-Q4_0.gguf",
-                modelPath = "/data/models/LFM2.5-1.2B-Instruct-Q4_0.gguf",
-                sizeBytes = 229_000_000L,
-                tokensPerSecond = 18.4f,
-            ),
-        ),
     ),
     appVersion = "0.1.0-debug",
     snackbar = null,
@@ -217,19 +197,6 @@ internal val PreviewAdvancedState = PreviewNowState.copy(
         textScale = 1.15f,
     ),
     models = PreviewNowState.models.copy(
-        llm = LlmUi(
-            state = LlmState(
-                status = LlmStatus.NOT_INSTALLED,
-                modelName = "LFM2.5-1.2B-Instruct-Q4_0.gguf",
-                sizeBytes = 0L,
-            ),
-            download = DownloadState(
-                active = true,
-                bytes = 96_000_000L,
-                total = 229_000_000L,
-                message = "",
-            ),
-        ),
     ),
     reminders = listOf(
         ReminderUi(1, "Llamar al banco", 1_766_000_000_000L, "alarm"),
@@ -244,7 +211,6 @@ internal val PreviewAdvancedState = PreviewNowState.copy(
         vision: OK (118 ms, mediana 124 ms)
         asr: OK (Vosk small es)
         tts: OK (es-CO)
-        llm: no instalado
         ram: 1850/8000 MB
         batería: 74 % · 31,5 °C
     """.trimIndent(),

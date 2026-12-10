@@ -16,27 +16,3 @@ interface VisionPort {
     /** Current result, analyzing a fresh supplied frame when available. */
     suspend fun inspect(): VisionResult
 }
-
-/**
- * Bridge between the deterministic agent and llama.cpp. Implemented by
- * `com.juanvillota.eco.llm.LlmManager`.
- */
-interface LlmPort {
-    val ready: Boolean
-
-    /** True when the loaded model is large enough to select tools reliably. */
-    val supportsTools: Boolean get() = false
-
-    /** Generates a short Spanish answer, or null when the model is unavailable. */
-    suspend fun chat(userText: String, maxTokens: Int = 160): String?
-
-    /**
-     * Generates a reply constrained to [grammar] (GBNF). Ports that cannot
-     * constrain decoding fall back to a plain chat.
-     */
-    suspend fun chatWithGrammar(
-        userText: String,
-        grammar: String?,
-        maxTokens: Int = 160,
-    ): String? = chat(userText, maxTokens)
-}

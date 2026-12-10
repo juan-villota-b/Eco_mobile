@@ -53,3 +53,6 @@ secrets/
 
 __pycache__/
 *.pyc
+
+tools/intent/models/
+tools/intent/.asr_cache/
