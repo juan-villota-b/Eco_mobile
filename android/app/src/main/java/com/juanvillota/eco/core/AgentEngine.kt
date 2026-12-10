@@ -19,6 +19,16 @@ import kotlin.math.roundToLong
  * reminders, change and navigation are executed by the deterministic methods
  * in this class. There is no LLM in the agent path.
  */
+private data class PendingIntent(
+    val tool: String,
+    val question: String,
+    val originalText: String,
+    val awaiting: String,
+    val createdAt: Long,
+    val slots: Map<String, Any> = emptyMap(),
+    val confidence: Float? = null,
+)
+
 class AgentEngine(
     private val appContext: Context?,
     private val settings: SettingsStore,
@@ -62,6 +72,7 @@ class AgentEngine(
     private var traceConfidence: Float? = null
     private var traceRoute: String = ""
     private var traceArguments: Map<String, String> = emptyMap()
+    private var pending: PendingIntent? = null
 
     suspend fun handle(text: String, source: String = "text"): AgentResult {
         val started = System.nanoTime()
@@ -79,7 +90,7 @@ class AgentEngine(
                     spoken = "No escuché una orden. Dime, por ejemplo: ¿qué hora es?",
                 )
             } else {
-                dispatch(clean, source, now)
+                resolvePending(clean, now) ?: dispatch(clean, source, now)
             }
         } catch (_: Exception) {
             AgentResult.error(
@@ -111,6 +122,152 @@ class AgentEngine(
 
     fun pendingReminders(): List<Reminder> = reminders.pending()
 
+    private suspend fun resolvePending(text: String, now: Long): AgentResult? {
+        val p = pending ?: return null
+        if (now - p.createdAt > 180_000L) {
+            pending = null
+            return null
+        }
+        val folded = TextSupport.foldLower(text)
+        if (p.awaiting == "confirm") {
+            if (isAffirmative(folded)) {
+                pending = null
+                return performPending(p, "", now)
+            }
+            if (isNegative(folded)) {
+                pending = null
+                return AgentResult("chat", "Listo, no lo hago.")
+            }
+            pending = null
+            return null
+        }
+        val parsed = parsePendingSlot(p.awaiting, text, now)
+        if (parsed != null) {
+            pending = null
+            return performPending(p.copy(slots = p.slots + parsed), text, now)
+        }
+        pending = null
+        return null
+    }
+
+    private fun isAffirmative(folded: String): Boolean =
+        Regex("""\b(si|claro|dale|hazlo|correcto|afirmativo|ok|okay|bueno|listo)\b""")
+            .containsMatchIn(folded) && !Regex("""\bno\b""").containsMatchIn(folded)
+
+    private fun isNegative(folded: String): Boolean =
+        Regex("""\b(no|nop|nel|dejalo|cancela|olvidalo|olvidalo)\b""").containsMatchIn(folded)
+
+    private suspend fun performPending(
+        p: PendingIntent,
+        answerText: String,
+        now: Long,
+    ): AgentResult? {
+        traceTool = p.tool
+        traceConfidence = p.confidence
+        traceArguments = p.slots.mapValues { it.value.toString() }
+        traceInput = "texto: " + p.originalText +
+            if (answerText.isBlank()) "" else "\nrespuesta: " + answerText
+        traceRoute = p.tool
+        val combined = (p.originalText + " " + answerText).trim()
+        if (p.awaiting == "confirm") {
+            val route = resolveRoute(p.originalText, now)
+            if (route != null && route.action in actionsFor(p.tool)) {
+                traceArguments = route.arguments.mapValues { it.value.toString() }
+                traceRoute = route.action
+                return execute(route, p.originalText, "router", now)
+            }
+            return executeTool(p.tool, p.slots, p.originalText, now)
+        }
+        return when (p.awaiting) {
+            "city" -> weatherAnswer("clima en $answerText")
+            "news" -> newsAnswer("noticias de $answerText")
+            "action" -> volumeControl(answerText)
+            "screen" -> executeTool(
+                "open",
+                mapOf("screen" to (screenFromText(answerText) ?: "now")),
+                combined,
+                now,
+            )
+            "time" -> executeTool(
+                "reminder",
+                p.slots + mapOf("text" to cleanPendingReminderText(p.originalText)),
+                combined,
+                now,
+            )
+            else -> executeTool(p.tool, p.slots, combined, now)
+        }
+    }
+
+    private fun cleanPendingReminderText(text: String): String {
+        var clean = text.replace(
+            Regex(
+                """\b(recuérdame|recuerdame|recuérdamelo|recuerdamelo|avísame|avisame""" +
+                    """|recordatorio|alarma|temporizador|ponme|pon|por favor)\b""",
+                RegexOption.IGNORE_CASE,
+            ),
+            " ",
+        )
+        clean = clean.replace(
+            Regex("""\b(en|dentro de)\s+\d+\s*(minutos?|horas?)\b""", RegexOption.IGNORE_CASE),
+            " ",
+        )
+        return TextSupport.trimPunctuation(TextSupport.collapse(clean)).ifBlank { "Recordatorio" }
+    }
+
+    private fun parsePendingSlot(awaiting: String, text: String, now: Long): Map<String, Any>? {
+        val folded = TextSupport.foldLower(text)
+        return when (awaiting) {
+            "amount" -> SpanishNumbers.amounts(text, 1L).firstOrNull()
+                ?.let { mapOf("amount" to it) }
+            "cash" -> SpanishNumbers.amounts(text, 1L).firstOrNull()
+                ?.let { mapOf("cash" to it) }
+            "time" -> {
+                val minutes = Regex("""(\d+)\s*(minuto|minutos)""")
+                    .find(folded)?.groupValues?.get(1)?.toLongOrNull()
+                if (minutes != null) {
+                    mapOf("minutes" to minutes)
+                } else {
+                    SpanishTime.parseWhen(text, now)?.let { mapOf("at" to it.dueAt) }
+                }
+            }
+            "change" -> {
+                val values = SpanishNumbers.amounts(text, 1L)
+                if (values.size >= 2) mapOf("paid" to values[0], "price" to values[1]) else null
+            }
+            "city" -> text.trim().takeIf { it.length in 3..30 }?.let { mapOf("city" to it) }
+            "screen" -> screenFromText(text)?.let { mapOf("screen" to it) }
+            "action" -> volumeAction(text)?.let { mapOf("action" to it) }
+            "on" -> onOff(emptyMap(), text)?.let { mapOf("on" to it) }
+            else -> null
+        }
+    }
+
+    private fun screenFromText(text: String): String? {
+        val folded = TextSupport.foldLower(text)
+        return when {
+            "avanzado" in folded || "avanzada" in folded -> "advanced"
+            "chat" in folded || "historial" in folded -> "chats"
+            "metrica" in folded -> "metrics"
+            "ajuste" in folded || "configuracion" in folded -> "settings"
+            "ayuda" in folded -> "help"
+            "inicio" in folded || "ahora" in folded -> "now"
+            else -> null
+        }
+    }
+
+    private fun awaitingFor(tool: String): String = when (tool) {
+        "expense_add" -> "amount"
+        "wallet_open" -> "cash"
+        "reminder", "reminder_clock" -> "time"
+        "change" -> "change"
+        "weather" -> "city"
+        "news" -> "news"
+        "open" -> "screen"
+        "volume_control" -> "action"
+        "torch", "hands_free" -> "on"
+        else -> "confirm"
+    }
+
     private suspend fun dispatch(text: String, source: String, now: Long): AgentResult {
         val decision = intentRouter?.route(text)
         if (decision != null) {
@@ -128,14 +285,45 @@ class AgentEngine(
                 traceArguments = detectedArguments(decision.tool, text)
                 traceInput = "texto: " + text + "\nargs: " + traceArguments
                 val result = executeTool(decision.tool, emptyMap(), text, now)
-                if (result != null) return result
+                if (result != null) {
+                    if (result.action == "none") {
+                        pending = PendingIntent(
+                            tool = decision.tool,
+                            question = result.spoken,
+                            originalText = text,
+                            awaiting = awaitingFor(decision.tool),
+                            createdAt = now,
+                            confidence = decision.confidence,
+                        )
+                    }
+                    return result
+                }
+                pending = PendingIntent(
+                    tool = decision.tool,
+                    question = clarificationFor(decision.tool),
+                    originalText = text,
+                    awaiting = awaitingFor(decision.tool),
+                    createdAt = now,
+                    confidence = decision.confidence,
+                )
+                return AgentResult("clarify", clarificationFor(decision.tool))
             }
             if (decision.chat) return conversation(text)
             if (decision.needsClarification) {
-                return AgentResult(
-                    "clarify",
-                    clarificationFor(decision.top.firstOrNull()?.first),
-                )
+                val tool = decision.tool ?: decision.top.firstOrNull()?.first
+                    ?.takeIf { it != "chat" && it != "unknown" }
+                val question = clarificationFor(decision.top.firstOrNull()?.first)
+                if (tool != null) {
+                    pending = PendingIntent(
+                        tool = tool,
+                        question = question,
+                        originalText = text,
+                        awaiting = awaitingFor(tool),
+                        createdAt = now,
+                        confidence = decision.confidence,
+                    )
+                }
+                return AgentResult("clarify", question)
             }
         }
         val route = resolveRoute(text, now)
