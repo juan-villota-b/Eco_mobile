@@ -17,7 +17,7 @@ Asistente local para personas con baja visión. Lee billetes, cuenta efectivo, l
 SHA-256:
 
 ```
-48a11bf7d5c765f0d6ab4f6360948458d47805141a9ce7181a7fb552b9554a34  release/eco-1.0.0-arm64.apk
+48a11bf7d5c765f0d6ab4f6360948458d47805141a9ce7181a7fb552b9554a34  eco-1.0.0-arm64.apk
 ```
 
 ## Licencia
